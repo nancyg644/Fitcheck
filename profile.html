@@ -140,10 +140,11 @@
         <p class="intro">Metrics are stored in this browser. Preliminary wear rates include recent sessions. Final rates include only sessions with a closed 14-day follow-up.</p>
         <dl class="analytics-metrics" aria-label="FitCheck analytics metrics"></dl>
         <div class="profile-actions">
-          <button type="button" data-export="json">Export JSON</button>
-          <button type="button" data-export="csv">Export CSV</button>
+          <button type="button" data-export="json" aria-describedby="analytics-export-note">Export JSON</button>
+          <button type="button" data-export="csv" aria-describedby="analytics-export-note">Export CSV</button>
           <button type="button" id="clear-analytics">Clear analytics</button>
         </div>
+        <p class="intro" id="analytics-export-note">Exports contain individual activity. Share totals for class reports and keep raw files within the project team.</p>
         <p class="intro" id="analytics-status" aria-live="polite"></p>
       </details>
     </main>

@@ -178,8 +178,13 @@ IDs. Logs are capped at 90 days, 2,000 events, or roughly 1 MB, pruning whole
 session groups on writes. A duplicated tab can inherit the original tab's
 session state. Browser storage may be cleared or blocked, and an unlinked
 wear cannot be credited. **Clear analytics** clears the analytics log and
-choices after confirmation while keeping existing product data. Exports are
-local files, so share them only if you intend to share those observations.
+choices after confirmation while keeping existing product data.
+
+Share aggregate metrics for class reports. Keep raw JSON and session CSV
+exports within the FitCheck project team and share them only when needed to
+verify results. Delete raw copies once verification is complete, including
+copies in shared folders. Clearing browser analytics does not delete files
+already downloaded or shared.
 
 `analytics-store.js` handles storage, `analytics-session.js` tracks searches and
 batches, and `analytics-metrics.js` handles attribution, metrics, and exports.
@@ -190,7 +195,7 @@ those modules to the app. Tests live in `tests/analytics.unit.test.cjs`,
 ### Automated tests
 
 With Node.js 22 or newer and Google Chrome installed, install the test dependency
-once with `npm install`. Then run all unit, integration, and browser tests with:
+once with `npm ci`. Then run all unit, integration, and browser tests with:
 
 ```sh
 node --test tests/*.test.cjs
@@ -208,13 +213,20 @@ storage. Use the manual checks below for broader layout and keyboard behavior.
 ### GitHub Actions
 
 The workflow in `.github/workflows/test.yml` runs on every push and pull request.
-It installs Node.js 24, the npm dependencies, and Playwright Chromium with
-its system dependencies before running `npm test`. This covers the unit,
+It scans Git history for secrets with redacted output and audits the locked npm
+dependencies for moderate or higher severity advisories. Dependabot checks npm
+and GitHub Actions for updates weekly. The test job installs Node.js 24, the
+locked npm dependencies, and Playwright Chromium with its system dependencies
+before running `npm test`. This covers the unit,
 integration, and browser tests. The browser tests serve the app locally and
 block external font requests, so CI needs no FitCheck credentials or API keys.
 
 To see CI results, open the repository's **Actions** tab, choose **FitCheck
 tests**, and open the **full-suite** job.
+
+In GitHub repository settings, verify that secret scanning and push protection
+are enabled. Once CI has reported the new checks, require `secret-scan`,
+`dependency-audit`, and `full-suite` on `main` under Rulesets or Branches.
 
 ### Assignment: three test levels
 

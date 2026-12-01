@@ -1,1 +1,8 @@
 node_modules/
+.env
+.env.*
+!.env.example
+fitcheck-analytics.json
+fitcheck-analytics.csv
+fitcheck-analytics (*).json
+fitcheck-analytics (*).csv
