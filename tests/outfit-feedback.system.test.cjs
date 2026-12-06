@@ -840,6 +840,7 @@ test('system: analytics deduplicates searches, links wears explicitly, and expor
   await card.getByRole('button', { name: /^Thumbs up for/ }).click();
   await card.getByRole('button', { name: /^Save / }).click();
   const choose = card.getByRole('button', { name: /^Choose this outfit/ });
+  await page.clock.setFixedTime(start + 13_000);
   await choose.click();
   await choose.click();
   const choice = (await events()).filter(({ type }) => type === 'outfit_selected');
@@ -872,6 +873,7 @@ test('system: analytics deduplicates searches, links wears explicitly, and expor
   assert.equal(await metric('Preliminary confirmed-wear rate').innerText(), '100%');
   assert.equal(await metric('Final confirmed-wear rate').innerText(), '—');
   assert.equal(await metric('Sessions within follow-up').innerText(), '1');
+  assert.equal(await metric('Average time to choose').innerText(), '13 s');
   assert.equal(await metric('Application errors').innerText(), '1');
   async function exportText(format) {
     const [download] = await Promise.all([
@@ -883,9 +885,42 @@ test('system: analytics deduplicates searches, links wears explicitly, and expor
     return Buffer.concat(chunks).toString('utf8');
   }
   const json = await exportText('json');
-  assert.equal(JSON.parse(json).events.filter(({ type }) => type === 'wear_logged').length, 3);
+  const { events: exportedEvents, metrics } = JSON.parse(json);
+  assert.equal(exportedEvents.filter(({ type }) => type === 'wear_logged').length, 3);
   assert.doesNotMatch(json, /private content/);
-  assert.match(await exportText('csv'), /^sessionId,startedAt,finalized,wore,/);
+  const [header, ...lines] = (await exportText('csv')).split('\r\n');
+  const columns = header.split(',');
+  const rows = lines.map((line) => {
+    // The exporter quotes every data cell and doubles embedded quotes.
+    assert.match(line, /^"(?:[^"]|"")*"(?:,"(?:[^"]|"")*")*$/);
+    const values = Array.from(line.matchAll(/"((?:[^"]|"")*)"/g),
+      ([, value]) => value.replaceAll('""', '"'));
+    assert.equal(values.length, columns.length);
+    return Object.fromEntries(columns.map((column, index) => [column, values[index]]));
+  });
+  assert.equal(rows.length, metrics.totalSessions);
+  assert.equal(rows.length, 1);
+  const [sessionRow] = rows;
+  const sessionEvents = exportedEvents.filter(({ sessionId }) => sessionId === sessionRow.sessionId);
+  const sessionStart = sessionEvents.find(({ type }) => type === 'recommendation_session_started');
+  const selection = sessionEvents.find(({ type }) => type === 'outfit_selected');
+  const searches = sessionEvents.filter(({ type }) => type === 'context_filters_applied');
+  const impressions = sessionEvents.filter(({ type }) => type === 'recommendations_displayed')
+    .reduce((total, { metadata }) => total + metadata.outfitIds.length, 0);
+  assert.equal(sessionRow.startedAt, sessionStart.timestamp);
+  assert.equal(searches.length, 2);
+  assert.equal(Number(sessionRow.searches), searches.length);
+  assert.ok(impressions >= 12);
+  assert.equal(Number(sessionRow.impressions), impressions);
+  assert.equal(Number(sessionRow.timeToSelectSeconds),
+    (Date.parse(selection.timestamp) - Date.parse(sessionStart.timestamp)) / 1000);
+  assert.equal(Number(sessionRow.timeToSelectSeconds), metrics.averageSelectionSeconds);
+  assert.equal(metrics.averageSelectionSeconds, 13);
+  assert.ok(exportedEvents.some(({ type, metadata }) =>
+    type === 'wear_logged' && metadata.choiceId === selection.eventId));
+  assert.equal(sessionRow.wore, 'true');
+  assert.equal(metrics.preliminaryWearRate, 1);
+  assert.equal(sessionRow.finalized, 'false');
 
   await page.clock.setFixedTime(start + 15 * 86_400_000);
   await page.reload();
@@ -899,8 +934,27 @@ test('system: analytics deduplicates searches, links wears explicitly, and expor
   await row(first).getByRole('button', { name: /^Edit date/ }).click();
   await page.getByLabel('Date worn').fill('2026-11-23');
   await dialog.getByRole('button', { name: 'Save wear' }).click();
+  assert.equal(await row(first).locator('time').getAttribute('datetime'), '2026-11-23');
+  const afterEdit = await events();
+  assert.equal(afterEdit.find(({ type, metadata }) =>
+    type === 'wear_edited' && metadata.wearId === first.metadata.wearId)?.metadata.wearDate, '2026-11-23');
+  const confirmedWearRates = () => page.evaluate(() => {
+    const { preliminaryWearRate, finalWearRate } = summarizeAnalytics(fitcheckAnalytics.snapshot());
+    return [preliminaryWearRate, finalWearRate];
+  });
+  assert.deepEqual(await confirmedWearRates(), [1, 1]);
+
+  page.once('dialog', (prompt) => prompt.dismiss());
+  await row(second).getByRole('button', { name: /^Delete wear/ }).click();
+  assert.ok(await row(second).isVisible());
+  assert.deepEqual(await events(), afterEdit);
+  assert.deepEqual(await confirmedWearRates(), [1, 1]);
+
   page.once('dialog', (prompt) => prompt.accept());
   await row(second).getByRole('button', { name: /^Delete wear/ }).click();
+  assert.equal(await row(second).count(), 0);
+  assert.ok(await row(first).isVisible());
+  assert.deepEqual(await confirmedWearRates(), [0, 0]);
   await page.goto(`${base}/profile.html`);
   await page.getByText('Local analytics', { exact: true }).click();
   assert.equal(await metric('Preliminary confirmed-wear rate').innerText(), '0%');
@@ -922,6 +976,71 @@ test('system: analytics deduplicates searches, links wears explicitly, and expor
   await page.getByLabel('Date worn').fill('2026-11-24');
   await dialog.getByRole('button', { name: 'Save wear' }).click();
   assert.equal((await events()).find(({ type }) => type === 'wear_edited').metadata.choiceId, null);
+  assert.deepEqual(errors, []);
+});
+
+test('system: Cost per Wear calculates manual prices and rounds to cents', async (t) => {
+  const { page, base, errors } = await openFitCheck(t);
+  await page.goto(`${base}/cost-per-wear.html`);
+  const price = page.getByLabel('Purchase price ($)', { exact: true });
+  const wears = page.getByLabel('Number of times worn', { exact: true });
+  const amount = page.locator('#result-amount');
+  for (const [purchasePrice, wearCount, expected] of [
+    ['120', '15', '$8.00'],
+    ['10', '3', '$3.33'],
+    ['0', '2', '$0.00'],
+    ['19.99', '2', '$10.00'],
+    ['.50', '2', '$0.25'],
+  ]) {
+    await price.fill(purchasePrice);
+    await wears.fill(wearCount);
+    await page.getByRole('button', { name: 'Calculate', exact: true }).click();
+    await amount.waitFor({ state: 'visible' });
+    assert.equal(await amount.innerText(), expected);
+  }
+  assert.deepEqual(errors, []);
+});
+
+test('system: Cost per Wear rejects invalid inputs and Clear resets the form', async (t) => {
+  const { page, base, errors } = await openFitCheck(t);
+  await page.goto(`${base}/cost-per-wear.html`);
+  const item = page.getByLabel('Clothing item (optional)', { exact: true });
+  const price = page.getByLabel('Purchase price ($)', { exact: true });
+  const wears = page.getByLabel('Number of times worn', { exact: true });
+  const calculate = page.getByRole('button', { name: 'Calculate', exact: true });
+  const clear = page.getByRole('button', { name: 'Clear', exact: true });
+  const result = page.locator('#result');
+  const error = page.getByRole('alert');
+
+  await item.fill('Denim jacket');
+  await price.fill('20');
+  await wears.fill('2');
+  await calculate.click();
+  await result.waitFor({ state: 'visible' });
+  await clear.click();
+  assert.equal(await item.inputValue(), '');
+  assert.equal(await price.inputValue(), '');
+  assert.equal(await wears.inputValue(), '');
+  assert.equal(await result.isVisible(), false);
+
+  for (const [purchasePrice, wearCount, expectedMessage] of [
+    ['', '2', /valid purchase price/],
+    ['-1', '2', /valid purchase price/],
+    ['12.345', '2', /valid purchase price/],
+    ['12', '', /whole number of wears/],
+    ['12', '0', /whole number of wears/],
+    ['12', '1.5', /whole number of wears/],
+  ]) {
+    await price.fill(purchasePrice);
+    await wears.fill(wearCount);
+    await calculate.click();
+    assert.match(await error.innerText(), expectedMessage);
+    assert.equal(await result.isVisible(), false);
+  }
+  await clear.click();
+  assert.equal(await price.inputValue(), '');
+  assert.equal(await wears.inputValue(), '');
+  assert.equal(await error.isVisible(), false);
   assert.deepEqual(errors, []);
 });
 
