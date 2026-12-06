@@ -29,6 +29,41 @@ context explanation names the selected dress code when the outfit qualifies.
 **Show more outfits** reveals six more from the
 same ranked list, so the current filters and earlier cards stay in place.
 
+### Compatibility rules
+
+`outfit-compatibility.js` holds every pairing rule as a named, documented entry
+in `compatibilityRules`. Rules read item attributes (category, color, shape,
+places, and tags), never specific wardrobe IDs, so new catalog pieces are judged
+without code changes. Each rule runs at one or more generation stages: `pairing`
+(top and bottom), `footwear` (base and shoes), `core` (with an optional layer),
+`accessory` (any added accessory, including liked variants), and `suggestion`
+(accessories FitCheck adds on its own).
+
+| Rule | Stages | Rejects |
+| --- | --- | --- |
+| `coordinated-palette` | pairing, footwear, core, accessory | More than one accent color, unless all accents are earth tones or all are rosy tones |
+| `shared-dress-code` | pairing, footwear, core | Pieces with no dress code in common |
+| `formal-dress-needs-heels` | footwear, core | Cocktail dresses or gowns without heels |
+| `no-double-denim` | core | A denim top with a denim bottom |
+| `balanced-proportions` | core | A bulky top with wide or fluid bottoms |
+| `activewear-needs-casual-top` | core | Activewear bottoms with tops other than bulky, regular, or fitted |
+| `activewear-needs-sport-shoes` | core | Activewear bottoms without running, trail, or clean sneakers |
+| `running-shoes-stay-sporty` | core | Running shoes without activewear bottoms or a bulky top |
+| `trail-shoes-need-trail-ready-bottoms` | core | Hiking boots without activewear or non-denim mountain bottoms |
+| `layer-not-over-bulky-top` | core | A light layer over a bulky top |
+| `no-denim-layer-over-denim` | core | A denim layer on an outfit that already has denim |
+| `skip-styling-dependent-accessories` | accessory | Belts and scarves |
+| `dressy-outfits-get-dressy-accessories` | accessory | Anything but jewelry or a clutch on a dressy outfit |
+| `accessory-fits-outfit-context` | accessory | Accessories that miss any of the outfit's weather, dress code, setting, or activity |
+| `sun-accessories-when-outdoors` | suggestion | Caps, totes, and sunglasses unless Outdoors is selected |
+
+Use `isCompatible(stage, items)` to check a combination, or
+`brokenCompatibilityRules(stage, items)` to list the names of the rules it
+breaks. To add a rule, add an entry with a `name`, `stages`, `description`, and
+`check` function, then add an appropriate and an inappropriate example to
+`tests/outfit-compatibility.unit.test.cjs`. That test fails if any rule lacks
+both examples or if a rule names a specific wardrobe item.
+
 A generated outfit's ID is based on its stable wardrobe item IDs. Saved looks,
 wear records, and feedback can resolve that ID independently of the current
 recommendation list. Retain catalog records for retired pieces if existing
