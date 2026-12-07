@@ -158,9 +158,48 @@
 
     #refine-outfit summary {
       cursor: pointer;
-      font-size: 13px;
+      font-size: 14px;
       font-weight: 700;
-      padding: 14px 0;
+      margin: 0 -12px;
+      min-height: 44px;
+      padding: 12px 16px;
+      background: #eee4d8;
+      color: #29241f;
+      border-radius: 17px;
+    }
+
+    #refine-outfit[open] summary {
+      margin-bottom: 12px;
+    }
+
+    #refine-outfit summary:focus-visible,
+    #feedback-help summary:focus-visible {
+      outline: 3px solid #b66d4b;
+      outline-offset: 3px;
+    }
+
+    #feedback-help {
+      margin-bottom: 12px;
+      color: #52473d;
+      font-size: 13px;
+    }
+
+    #feedback-help summary {
+      cursor: pointer;
+      min-height: 44px;
+      padding: 12px 4px;
+      text-decoration: underline;
+    }
+
+    [data-outfit-view="history"] #feedback-help {
+      display: none;
+    }
+
+    .outfit-rationale {
+      color: #52473d;
+      font-size: 13px;
+      line-height: 1.5;
+      margin: 0 4px 12px;
     }
 
     #refine-outfit form {
@@ -394,6 +433,12 @@
 
     #show-more-outfits {
       margin-top: 16px;
+      width: 100%;
+      background: #29241f;
+      border-color: #29241f;
+      color: #faf8f5;
+      font-size: 14px;
+      font-weight: 700;
     }
 
     /* Outfit details */
@@ -566,6 +611,10 @@
         </form>
       </dialog>
 
+      <details id="feedback-help">
+        <summary>How Like and Dislike work</summary>
+        <p>Like helps rank similar outfits higher. Dislike helps rank similar outfits lower. Select the same reaction again to remove it.</p>
+      </details>
       <div class="outfit-grid">
 
         <!-- Outfit 1: Everyday Casual -->

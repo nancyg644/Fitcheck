@@ -77,7 +77,7 @@ globalThis.fitcheckAnalytics = (() => {
       const record = entry ?? prior;
       const link = record.analyticsChoice && store.getEvent(record.analyticsChoice.id)?.type === 'outfit_selected'
         ? record.analyticsChoice : null;
-      store.record(type, null, { outfitId: record.outfitId, wearId: record.id, wearDate: record.date,
+      return store.record(type, null, { outfitId: record.outfitId, wearId: record.id, wearDate: record.date,
         revision: entry?.analyticsRevision ?? ((prior?.analyticsRevision ?? 0) + 1),
         choiceId: link?.id ?? null, linkedAt: link?.linkedAt ?? null, sourceSessionId: link?.sessionId ?? null });
     }),

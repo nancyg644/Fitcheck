@@ -665,8 +665,15 @@ test('system: sticky navigation leaves keyboard focus visible at 320 pixels', as
 test('system: Wardrobe combines category, season and destination and clears an empty result', async (t) => {
   const { page, base } = await openFitCheck(t);
   await page.goto(`${base}/index.html`);
-  assert.equal(await page.locator('.wardrobe-banner h2').innerText(), 'My wardrobe →');
-  await page.locator('.wardrobe-banner').click();
+  assert.equal(await page.locator('main .intro').innerText(),
+    'Discover outfit ideas for any occasion using the clothes you already own.');
+  assert.equal(await page.locator('main .occasion-card').count(), 5);
+  assert.equal(await page.locator('main a[href="wardrobe.html"], main a[href="cost-per-wear.html"]').count(), 0);
+  const nav = page.getByRole('navigation', { name: 'Main navigation' });
+  await nav.getByRole('link', { name: 'Cost per Wear', exact: true }).click();
+  await page.waitForURL(`${base}/cost-per-wear.html`, { waitUntil: 'load' });
+  await page.goBack();
+  await nav.getByRole('link', { name: /Wardrobe/ }).click();
   await page.waitForURL(`${base}/wardrobe.html`, { waitUntil: 'load' });
   const total = await page.locator('.clothing-card').count();
   const visible = page.locator('.clothing-card:visible');
@@ -696,6 +703,16 @@ test('system: generated outfits respect strict filters and Show more reveals six
     assert.ok(first.some((id) => id.startsWith('gen-v1:')), occasion);
     const bases = await page.evaluate((ids) => ids.map((id) => outfitBrowse.resolve(id).base), first);
     assert.equal(new Set(bases).size, first.length, occasion);
+    const rationales = await page.locator('.outfit-grid .outfit-card:visible').evaluateAll((cards) =>
+      cards.map((card) => ({
+        rationale: card.querySelector('.outfit-rationale')?.textContent,
+        items: [...card.querySelectorAll('.outfit-images img')].map((image) => image.alt),
+      })));
+    const label = await page.locator('.occasion-filters [aria-current="page"]').innerText();
+    for (const { rationale, items } of rationales) {
+      assert.ok(rationale?.startsWith(`Why this works for ${label}:`), rationale);
+      assert.ok(items.some((item) => rationale.includes(item)), rationale);
+    }
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
   }
   const query = 'occasion=casual-weekend&weather=cool&dress-code=casual&setting=both&activity=walking';
@@ -728,6 +745,43 @@ test('system: generated outfits respect strict filters and Show more reveals six
   assert.deepEqual(await ids(), []);
   assert.equal(await page.locator('#context-empty').isVisible(), true);
   assert.equal(await more.isVisible(), false);
+  assert.deepEqual(errors, []);
+});
+
+test('system: outfit controls work with the keyboard and feedback help also opens by touch', async (t) => {
+  const { page, base, errors } = await openFitCheck(t, {
+    viewport: { width: 320, height: 700 }, hasTouch: true,
+  });
+  await page.goto(`${base}/outfits.html?occasion=work`);
+  const refine = page.locator('#refine-outfit summary');
+  await refine.focus();
+  await page.keyboard.press('Enter');
+  assert.ok(await page.getByRole('button', { name: 'Apply context' }).isVisible());
+  await page.keyboard.press('Space');
+  assert.equal(await page.getByRole('button', { name: 'Apply context' }).isVisible(), false);
+
+  const help = page.locator('#feedback-help summary');
+  const instructions = page.locator('#feedback-help p');
+  await help.focus();
+  await page.keyboard.press('Enter');
+  assert.ok(await instructions.isVisible());
+  assert.match(await instructions.innerText(), /Like helps rank similar outfits higher.*Dislike helps rank similar outfits lower.*remove it/);
+  await page.keyboard.press('Space');
+  assert.equal(await instructions.isVisible(), false);
+  await help.tap();
+  assert.ok(await instructions.isVisible());
+  await help.tap();
+  assert.equal(await instructions.isVisible(), false);
+
+  const more = page.getByRole('button', { name: 'Show more outfits' });
+  assert.ok(await more.evaluate((button) =>
+    button.previousElementSibling.matches('.outfit-grid')));
+  await more.focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('.outfit-grid .outfit-card:visible').count(), 12);
+  assert.ok(await page.locator('.outfit-grid .outfit-card:visible').nth(6).locator('h3')
+    .evaluate((heading) => heading === document.activeElement));
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
   assert.deepEqual(errors, []);
 });
 
@@ -972,9 +1026,17 @@ test('system: analytics deduplicates searches, links wears explicitly, and expor
   await page.getByLabel('Date worn').fill('2026-11-25');
   await wearChoice.selectOption(choice[0].eventId);
   await dialog.getByRole('button', { name: 'Save wear' }).click();
+  assert.match(await card.getByText('Wear logged and linked to your outfit choice.', { exact: true }).innerText(),
+    /Wear logged and linked/);
+  assert.match(await card.locator('.wear-summary').innerText(), /Worn 3 times/);
   const logged = (await events()).filter(({ type }) => type === 'wear_logged');
   assert.equal(logged.filter(({ metadata }) => metadata.choiceId === null).length, 1);
   assert.equal(logged.filter(({ metadata }) => metadata.choiceId === choice[0].eventId).length, 2);
+  await card.getByRole('button', { name: `View wears for ${name}`, exact: true }).click();
+  await page.getByRole('heading', { name: 'Wear History', exact: true }).waitFor();
+  const dates = await page.locator('#wear-history-list time')
+    .evaluateAll((entries) => entries.map((entry) => entry.dateTime));
+  assert.deepEqual(dates, ['2026-11-25', '2026-11-24', '2026-11-24']);
   await page.evaluate(() => window.dispatchEvent(new ErrorEvent('error', { message: 'private content' })));
 
   await page.getByRole('link', { name: 'Style profile', exact: true }).click();
