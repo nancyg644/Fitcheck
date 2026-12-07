@@ -8,6 +8,7 @@
   const contextControls = document.getElementById('refine-outfit');
   const contextEmpty = document.getElementById('context-empty');
   const hasNoContextMatches = !contextEmpty.hidden;
+  const genderNote = document.getElementById('gender-note');
   const recommendationSettings = main.querySelector('.recommendation-settings');
   const views = document.getElementById('outfit-views');
   const allLink = document.getElementById('view-all-outfits');
@@ -74,6 +75,7 @@
     occasionEmpty.hidden = !allView || !allIsEmpty;
     contextControls.hidden = !allView;
     contextEmpty.hidden = !allView || !hasNoContextMatches;
+    genderNote.hidden = !allView || !genderNote.textContent;
     recommendationSettings.hidden = !allView;
     outfitBrowse.refreshMore(allView);
     empty.hidden = !savedView || saved.size > 0;

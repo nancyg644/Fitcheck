@@ -314,6 +314,16 @@
       padding: 16px;
     }
 
+    .gender-note {
+      margin: -16px 0 18px;
+      font-size: 12px;
+    }
+
+    .gender-note a {
+      color: #b66d4b;
+      font-weight: 600;
+    }
+
     .saved-outfits-empty .intro {
       margin: 0 0 12px;
       color: #806f60;
@@ -509,6 +519,7 @@
         <a class="feedback-button" href="?occasion=casual-weekend">Casual Weekend</a>
         <a class="feedback-button" href="?occasion=party">Party</a>
       </nav>
+      <p class="intro gender-note" id="gender-note" hidden></p>
       <details id="refine-outfit" hidden>
         <summary>Refine your outfit</summary>
         <form method="get" action="outfits.html">
@@ -814,6 +825,7 @@
   <script src="outfit-context-controls.js"></script>
   <script src="outfit-ranking.js"></script>
   <script src="style-preferences-store.js"></script>
+  <script src="gender-preference.js"></script>
   <script src="wardrobe-catalog.js"></script>
   <script src="outfit-generator.js"></script>
   <script src="outfit-variety.js"></script>

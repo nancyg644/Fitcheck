@@ -99,6 +99,76 @@
       margin-bottom: 30px;
     }
 
+    /* Gender picker: filters Outfit Ideas and Wardrobe */
+
+    .gender-picker {
+      border: 0;
+      padding: 0;
+      margin: -12px 0 24px;
+      min-width: 0;
+    }
+
+    .gender-picker legend {
+      color: #b66d4b;
+      font-size: 10px;
+      letter-spacing: 2px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 0;
+      margin-bottom: 10px;
+    }
+
+    .gender-options {
+      display: flex;
+      gap: 8px;
+    }
+
+    .gender-options label {
+      position: relative;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 42px;
+      background: #ffffff;
+      border: 1px solid #eae3da;
+      border-radius: 999px;
+      color: #6f655b;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .gender-options input {
+      position: absolute;
+      inset: 0;
+      margin: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .gender-options label:has(input:checked) {
+      background: #29241f;
+      border-color: #29241f;
+      color: #ffffff;
+    }
+
+    .gender-options label:has(input:focus-visible) {
+      outline: 3px solid #b66d4b;
+      outline-offset: 2px;
+    }
+
+    .gender-status {
+      color: #8d8379;
+      font-size: 12px;
+      line-height: 1.5;
+      margin: 10px 0 0;
+    }
+
+    .gender-status:empty {
+      display: none;
+    }
+
     /* Occasion cards */
 
     .occasion-grid {
@@ -283,6 +353,16 @@
         Pick an occasion and we'll curate outfits from your wardrobe.
       </p>
 
+      <fieldset class="gender-picker">
+        <legend>Show me outfits for</legend>
+        <div class="gender-options">
+          <label><input type="radio" name="gender" value="male">Male</label>
+          <label><input type="radio" name="gender" value="female">Female</label>
+          <label><input type="radio" name="gender" value="" checked>Everyone</label>
+        </div>
+        <p class="gender-status" id="gender-status" role="status"></p>
+      </fieldset>
+
       <div class="occasion-grid">
 
         <!-- Work -->
@@ -397,6 +477,8 @@
     </nav>
 
   </div>
+  <script src="gender-preference.js"></script>
+  <script src="gender-picker.js"></script>
   <script src="sticky-nav-focus.js"></script>
 </body>
 </html>
