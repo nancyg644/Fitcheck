@@ -1,3 +1,5 @@
+const outfitRules = typeof module !== 'undefined' ? require('./outfit-compatibility.js') :
+  { isCompatible, coordinatedColors, mixesDepartments };
 const generatedOutfitPrefix = 'gen-v1:';
 const occasionNames = {
   work: 'Work', 'dinner-out': 'Dinner Out', 'date-night': 'Date Night',
@@ -12,30 +14,6 @@ function generatedOutfitId(items) {
 
 function intersectOutfitTags(items, key) {
   return items[0][key].filter((value) => items.every((item) => item[key].includes(value)));
-}
-
-function coordinatedColors(items) {
-  const neutrals = ['white', 'ivory', 'cream', 'black', 'charcoal', 'navy', 'denim', 'sand', 'taupe'];
-  const earth = ['olive', 'sage', 'camel', 'cognac', 'brown'];
-  const rosy = ['burgundy', 'pink', 'blush'];
-  const accents = [...new Set(items.map(({ color }) => color).filter((color) => !neutrals.includes(color)))];
-  return accents.length <= 1 ||
-    accents.every((color) => earth.includes(color)) || accents.every((color) => rosy.includes(color));
-}
-
-function mixesDepartments(items) {
-  const departments = new Set(items.map(({ department }) => department));
-  return departments.has('mens') && departments.has('womens');
-}
-
-function outfitShapeWorks(top, bottom, shoes, layer) {
-  if (top?.color === 'denim' && bottom?.color === 'denim') return false;
-  if (top?.shape === 'bulky' && ['wide', 'fluid'].includes(bottom?.shape)) return false;
-  if (bottom?.shape === 'active' && !['bulky', 'regular', 'fitted'].includes(top?.shape)) return false;
-  if (shoes.shape === 'active' && bottom?.shape !== 'active' && top?.shape !== 'bulky') return false;
-  if (shoes.shape === 'trail' && !(bottom?.shape === 'active' || bottom?.id === 'olive-cargo-pants')) return false;
-  if (bottom?.shape === 'active' && !['active', 'trail', 'clean-sneaker'].includes(shoes.shape)) return false;
-  return !layer || (top?.shape !== 'bulky' && ![top, bottom].some((item) => item?.color === 'denim'));
 }
 
 function describeGeneratedOutfit(items) {
@@ -97,8 +75,8 @@ function generateOutfits(items, occasion, criteria, matchesContext, likedIds = n
     (!occasion || item.occasions.includes(occasion)));
   if (occasion && !Object.hasOwn(occasionNames, occasion)) return [];
   const bases = byCategory('tops').flatMap((top) =>
-    byCategory('bottoms').filter((bottom) => coordinatedColors([top, bottom]) && !mixesDepartments([top, bottom]) &&
-      intersectOutfitTags([top, bottom], 'dressCodes').length).map((bottom) => [top, bottom]));
+    byCategory('bottoms').filter((bottom) => outfitRules.isCompatible('pairing', [top, bottom]))
+      .map((bottom) => [top, bottom]));
   bases.push(...byCategory('dresses').map((dress) => [dress]));
   const shoes = byCategory('shoes');
   const layers = byCategory('outerwear');
@@ -108,26 +86,17 @@ function generateOutfits(items, occasion, criteria, matchesContext, likedIds = n
     const compatible = [];
     const retained = [];
     for (const shoe of shoes) {
-      if (!coordinatedColors([...body, shoe]) || mixesDepartments([...body, shoe]) ||
-          !intersectOutfitTags([...body, shoe], 'dressCodes').length) continue;
-      if (['gown', 'cocktail'].includes(body[0].shape) && shoe.shape !== 'heel') continue;
+      if (!outfitRules.isCompatible('footwear', [...body, shoe])) continue;
       for (const layer of [null, ...layers]) {
         const core = layer ? [...body, shoe, layer] : [...body, shoe];
-        if (!outfitShapeWorks(body[0], body[1], shoe, layer) || !coordinatedColors(core) || mixesDepartments(core) ||
-            !intersectOutfitTags(core, 'dressCodes').length) continue;
+        if (!outfitRules.isCompatible('core', core)) continue;
         const outfit = describeGeneratedOutfit(core);
         if (!fits(outfit)) continue;
-        const canAddAccessory = (item) => {
-          if (['belt', 'scarf', 'silk'].includes(item.shape) || mixesDepartments([...core, item])) return false;
-          if (outfit.context['dress-code'].includes('dressy') &&
-              !['jewelry', 'clutch'].includes(item.shape)) return false;
-          return coordinatedColors([...core, item]) && Object.entries(outfit.context).every(([field, values]) => {
-            const tags = field === 'dress-code' ? item.dressCodes : item[field];
-            return values.every((value) => tags.includes(value));
-          });
-        };
-        const outdoors = criteria.some(({ field, value }) => field === 'setting' && value === 'outdoors');
-        const accessory = accessories.find((item) => (item.shape !== 'sun' || outdoors) && canAddAccessory(item));
+        const canAddAccessory = (item) =>
+          outfitRules.isCompatible('accessory', [...core, item], { context: outfit.context });
+        const outdoorsRequested = criteria.some(({ field, value }) => field === 'setting' && value === 'outdoors');
+        const accessory = accessories.find((item) => outfitRules.isCompatible(['accessory', 'suggestion'],
+          [...core, item], { context: outfit.context, outdoorsRequested }));
         // Prefer footwear with a clear role and layers that add a usable temperature band.
         const quality = Number(!['active', 'trail', 'slide'].includes(shoe.shape)) +
           Number(shoe.activity.includes('walking')) +
@@ -164,6 +133,7 @@ function generateOutfits(items, occasion, criteria, matchesContext, likedIds = n
 
 if (typeof module !== 'undefined') {
   module.exports = {
-    generateOutfits, generatedOutfitId, resolveGeneratedOutfit, coordinatedColors, outfitShapeWorks, mixesDepartments,
+    generateOutfits, generatedOutfitId, resolveGeneratedOutfit, coordinatedColors: outfitRules.coordinatedColors,
+    mixesDepartments: outfitRules.mixesDepartments,
   };
 }
