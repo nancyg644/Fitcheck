@@ -17,7 +17,9 @@ recommendation attributes. The generator builds a top-and-bottom pair or starts
 with a dress, adds suitable shoes, and considers a light layer or accessory.
 It rejects combinations without a common dress code or coordinated palette,
 and checks specific pairing rules for layering, denim, activewear, and formal
-dresses. A compatible jacket can extend a combination to cool weather.
+dresses. A compatible jacket or blazer can extend a combination to cool weather.
+Each piece is tagged menswear, womenswear, or unisex, and a generated outfit
+never combines a menswear piece with a womenswear piece.
 Walking requires walking-suitable shoes and room to move in the rest of the outfit.
 
 Every selected occasion and context filter must match. The generator keeps up
@@ -32,8 +34,21 @@ same ranked list, so the current filters and earlier cards stay in place.
 A generated outfit's ID is based on its stable wardrobe item IDs. Saved looks,
 wear records, and feedback can resolve that ID independently of the current
 recommendation list. Retain catalog records for retired pieces if existing
-saved outfits must remain readable. The seven predefined outfit IDs stay
-the same. Data remains local to the browser and no service is required.
+saved outfits must remain readable. The seven original predefined outfit IDs
+stay the same. Data remains local to the browser and no service is required.
+
+## Menswear outfits
+
+The wardrobe includes nine menswear pieces: a light blue oxford shirt, white
+tuxedo shirt, black merino turtleneck, sage linen camp shirt, khaki chino
+shorts, navy wool blazer, black velvet dinner jacket, black cap-toe oxfords,
+and brown suede Chelsea boots. Five curated menswear outfits cover every
+occasion: Boardroom Blue (Work), Turtleneck Date Night (Dinner Out and Date
+Night), Linen Weekend and Fall Weekend Layers (Casual Weekend), and Black Tie
+Ready (Party). They combine the new pieces with unisex pieces already in the
+wardrobe. The generator also builds menswear looks from them for every
+occasion. The menswear piece images are illustrations; replace any of them with
+a photo by saving it under the same file name in `images/`.
 
 ## Personalized outfit order
 
