@@ -50,6 +50,17 @@ wardrobe. The generator also builds menswear looks from them for every
 occasion. The menswear piece images are illustrations; replace any of them with
 a photo by saving it under the same file name in `images/`.
 
+## Show outfits for Male or Female
+
+On Home, **Show me outfits for** offers Male, Female, and Everyone. Male hides
+womenswear pieces and Female hides menswear pieces in Outfit Ideas and
+Wardrobe; unisex pieces always stay. An outfit is hidden if any of its pieces
+belongs to the other department. Everyone, the default, shows the whole
+wardrobe. The choice is saved in this browser's localStorage and the Outfits
+page shows it with a link back to Home. Saved outfits and wear history keep
+every bookmark and wear, whatever the current choice. If storage is blocked,
+Home says the choice could not be saved and everything stays visible.
+
 ## Personalized outfit order
 
 FitCheck filters by occasion first and ranks those outfits when you open or

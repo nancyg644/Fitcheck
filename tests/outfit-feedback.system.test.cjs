@@ -772,6 +772,72 @@ test('system: every occasion shows menswear looks without mixing in womenswear p
   assert.deepEqual(errors, []);
 });
 
+test('system: the Home gender choice filters Outfit Ideas and Wardrobe and keeps bookmarks', async (t) => {
+  const { page, base, errors } = await openFitCheck(t, { viewport: { width: 320, height: 700 } });
+  const radio = (name) => page.getByRole('radio', { name, exact: true });
+  const more = page.getByRole('button', { name: 'Show more outfits', exact: true });
+  const note = page.locator('#gender-note');
+  const browse = async (occasion) => {
+    await page.goto(`${base}/outfits.html?occasion=${occasion}`);
+    for (let i = 0; i < 30 && await more.isVisible(); i++) await more.click();
+    return page.locator('.outfit-grid .outfit-card:visible .outfit-feedback').evaluateAll((groups) => groups.map((group) => ({
+      title: group.closest('.outfit-card').querySelector('h3').textContent,
+      departments: outfitBrowse.resolve(group.dataset.outfitId).items.map(({ department }) => department),
+    })));
+  };
+  const choose = async (name) => {
+    await page.goto(`${base}/index.html`);
+    await radio(name).check();
+  };
+
+  await page.goto(`${base}/index.html`);
+  assert.equal(await radio('Everyone').isChecked(), true);
+  await choose('Female');
+  assert.equal(await page.locator('#gender-status').innerText(),
+    'Outfit Ideas and Wardrobe now show female and unisex pieces.');
+  let party = await browse('party');
+  assert.ok(party.some(({ title }) => title === 'Burgundy Evening'));
+  assert.equal(party.some(({ title }) => title === 'Black Tie Ready'), false);
+  assert.ok(party.every(({ departments }) => !departments.includes('mens')));
+  assert.equal(await note.innerText(), 'Showing female and unisex outfits. Change');
+  await page.getByRole('button', { name: 'Save Burgundy Evening', exact: true }).click();
+  await page.goto(`${base}/wardrobe.html`);
+  assert.equal(await page.locator('#filter-summary').innerText(), 'Showing all 51 pieces.');
+
+  await choose('Male');
+  await page.reload();
+  assert.equal(await radio('Male').isChecked(), true);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+  party = await browse('party');
+  assert.ok(party.some(({ title }) => title === 'Black Tie Ready'));
+  assert.ok(party.every(({ departments }) => !departments.includes('womens')));
+  assert.equal(await note.innerText(), 'Showing male and unisex outfits. Change');
+  await page.getByRole('link', { name: 'Saved (1)', exact: true }).click();
+  await page.getByRole('heading', { name: 'Saved outfits', exact: true }).waitFor();
+  assert.deepEqual(await page.locator('.outfit-grid .outfit-card:visible h3').allTextContents(), ['Burgundy Evening']);
+  assert.equal(await note.isVisible(), false);
+  await page.goto(`${base}/wardrobe.html`);
+  assert.equal(await page.locator('#filter-summary').innerText(), 'Showing all 37 pieces.');
+  await page.locator('[data-filter="dresses"]').click();
+  assert.equal(await page.locator('.clothing-card:visible').count(), 0);
+
+  await choose('Everyone');
+  assert.equal(await page.evaluate(() => localStorage.getItem('fitcheck:gender')), null);
+  party = await browse('party');
+  assert.ok(['Black Tie Ready', 'Burgundy Evening'].every((title) => party.some((outfit) => outfit.title === title)));
+  assert.equal(await note.isVisible(), false);
+
+  const blocked = await page.context().newPage();
+  blocked.on('pageerror', (error) => errors.push(error.message));
+  await blocked.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Blocked', 'SecurityError'); } });
+  });
+  await blocked.goto(`${base}/index.html`);
+  await blocked.getByRole('radio', { name: 'Male', exact: true }).check();
+  assert.match(await blocked.locator('#gender-status').innerText(), /could not be saved/);
+  assert.deepEqual(errors, []);
+});
+
 test('system: generated saves, feedback, and dated wears survive an unrelated search and sync across tabs', async (t) => {
   const { page, base, errors } = await openFitCheck(t);
   const second = await page.context().newPage();

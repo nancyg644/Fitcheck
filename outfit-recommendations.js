@@ -27,9 +27,19 @@ const outfitBrowse = (() => {
   const occasion = new URLSearchParams(window.location.search).get('occasion');
   const initialFeedback = readFeedback();
   const likedIds = new Set(initialFeedback.filter(({ reaction }) => reaction === 'up').map(({ id }) => id));
+  // The gender chosen on Home leaves out outfits with pieces from the other department.
+  const gender = readGenderPreference();
   const generated = generateOutfits(wardrobeCatalog, occasion, criteria, matchOutfitContext, likedIds)
-    .filter(({ itemIds }) => !predefinedSignatures.has(outfitSignature(itemIds)));
-  const candidates = outfits.filter(({ card }) => !card.hidden);
+    .filter(({ itemIds, items }) => !predefinedSignatures.has(outfitSignature(itemIds)) && fitsGender(items, gender));
+  const candidates = outfits.filter(({ card, items }) => !card.hidden && fitsGender(items, gender));
+  const genderNote = document.getElementById('gender-note');
+  if (gender) {
+    const change = document.createElement('a');
+    change.href = 'index.html';
+    change.textContent = 'Change';
+    genderNote.append(`Showing ${genderOptions[gender].toLowerCase()} and unisex outfits. `, change);
+    genderNote.hidden = false;
+  }
   const eligible = [...filterOutfitsByContext(candidates, criteria), ...generated.map((outfit) => ({
     ...outfit, generated: true,
   }))];
