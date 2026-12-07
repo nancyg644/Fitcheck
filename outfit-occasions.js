@@ -14,12 +14,4 @@
   } else {
     heading.textContent = 'Occasion unavailable';
   }
-
-  let hasMatch = false;
-  document.querySelectorAll('.outfit-card').forEach((card) => {
-    const matches = Boolean(selected) && card.dataset.occasions.split(' ').includes(occasion);
-    card.hidden = !matches;
-    hasMatch ||= matches;
-  });
-  document.getElementById('occasion-empty').hidden = hasMatch;
 })();

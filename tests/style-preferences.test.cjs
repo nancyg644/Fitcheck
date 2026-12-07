@@ -1,7 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
+const catalog = require('./helpers/predefined-outfits.cjs');
 const { readStylePreferences, saveStylePreferences } = require('../style-preferences-store.js');
 const { readOutfitFeedback } = require('../outfit-feedback.js');
 const { readSavedOutfits } = require('../saved-outfits-store.js');
@@ -9,12 +8,6 @@ const { readWearHistory } = require('../wear-history-store.js');
 const { rankOutfits } = require('../outfit-ranking.js');
 
 test('integration: stored profile ranks the tagged occasion catalog and reset preserves other features', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'outfits.html'), 'utf8');
-  const catalog = [...html.matchAll(/data-occasions="([^"]+)" data-styles="([^"]+)" data-colors="([^"]+)" data-priority="([^"]+)"([\s\S]*?)data-outfit-id="([^"]+)"/g)]
-    .map(([, occasions, styles, colors, priority, markup, id]) => ({
-      id, occasions: occasions.split(' '), styles: styles.split(' '), colors: colors.split(' '), priority,
-      itemIds: [...markup.matchAll(/data-item-id="([^"]+)"/g)].map(([, itemId]) => itemId),
-    }));
   const id = 'smart-casual';
   const wear = { outfitId: id, date: '2026-11-23' };
   const data = new Map([

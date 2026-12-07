@@ -1,15 +1,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
+const catalog = require('./helpers/predefined-outfits.cjs');
 const { readOutfitFeedback, clearOutfitFeedback } = require('../outfit-feedback.js');
 const {
   readSavedOutfits, writeSavedOutfit,
 } = require('../saved-outfits-store.js');
 
 test('integration: bookmarks persist using catalog IDs and survive a feedback reset', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'outfits.html'), 'utf8');
-  const known = new Set([...html.matchAll(/data-outfit-id="([^"]+)"/g)].map(([, id]) => id));
+  const known = new Set(catalog.map(({ id }) => id));
   const casual = 'everyday-casual';
   const work = 'office-polish';
   assert.equal(known.has(casual) && known.has(work), true);

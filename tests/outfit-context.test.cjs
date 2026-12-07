@@ -1,23 +1,12 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
+const catalog = require('./helpers/predefined-outfits.cjs');
 const { readOutfitContext, filterOutfitsByContext } = require('../outfit-context.js');
 const { rankOutfits } = require('../outfit-ranking.js');
 const { readOutfitFeedback } = require('../outfit-feedback.js');
 const { readStylePreferences } = require('../style-preferences-store.js');
 
 test('integration: catalog context stays within the occasion and clearing restores personalization', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'outfits.html'), 'utf8');
-  const catalog = [...html.matchAll(/<div class="outfit-card"([^>]+)>([\s\S]*?)data-outfit-id="([^"]+)"/g)]
-    .map(([, attributes, markup, id]) => {
-      const tags = Object.fromEntries([...attributes.matchAll(/data-([\w-]+)="([^"]+)"/g)]
-        .map(([, key, value]) => [key, value.split(' ')]));
-      return {
-        id, context: tags, occasions: tags.occasions, styles: tags.styles,
-        itemIds: [...markup.matchAll(/data-item-id="([^"]+)"/g)].map(([, id]) => id),
-      };
-    });
   const data = new Map([
     ['fitcheck:outfit-feedback:everyday-casual', 'up'],
     ['fitcheck:style-preferences', '{"styles":["classic"]}'],

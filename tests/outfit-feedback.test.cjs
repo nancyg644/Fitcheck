@@ -5,35 +5,47 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { readOutfitFeedback, clearOutfitFeedback } = require('../outfit-feedback.js');
 const { rankOutfits } = require('../outfit-ranking.js');
+const catalog = require('./helpers/predefined-outfits.cjs');
 
 const root = path.join(__dirname, '..');
 const script = fs.readFileSync(path.join(root, 'outfit-feedback.js'), 'utf8');
+const cards = fs.readFileSync(path.join(root, 'outfit-cards.js'), 'utf8');
 const html = fs.readFileSync(path.join(root, 'outfits.html'), 'utf8');
 const key = (id) => `fitcheck:outfit-feedback:${id}`;
 
-// A tiny stand-in for the browser lets us run the real script without dependencies.
-// Read the actual HTML so the tests also check that every outfit has its controls.
+// Minimal DOM nodes let the production card renderer and feedback binding run together.
+function element(tag) {
+  return {
+    tag, dataset: {}, attributes: {}, children: [],
+    append(...children) { this.children.push(...children); },
+    setAttribute(name, value) { this.attributes[name] = value; },
+    getAttribute(name) { return this.attributes[name] ?? null; },
+    addEventListener(event, handler) { assert.equal(event, 'click'); this.click = handler; },
+    querySelectorAll(selector) {
+      assert.equal(selector, '[data-reaction]');
+      return this.children.filter((child) => child.dataset.reaction);
+    },
+  };
+}
+
 function loadPage(saved = new Map(), storageBlocked = false) {
-  const groups = [...html.matchAll(/<div class="outfit-feedback"[^>]*data-outfit-id="([^"]+)"[^>]*>([\s\S]*?)<\/div>/g)].map((match) => {
-    const buttons = [...match[2].matchAll(/<button[^>]*data-reaction="([^"]+)"[^>]*>/g)].map(([tag, reaction]) => ({
-      dataset: { reaction },
-      pressed: 'false',
-      setAttribute(name, value) { assert.equal(name, 'aria-pressed'); this.pressed = value; },
-      addEventListener(event, handler) { assert.equal(event, 'click'); this.click = handler; },
-      tag,
-    }));
-    return { dataset: { outfitId: match[1] }, buttons, querySelectorAll: () => buttons };
-  });
   const localStorage = {
     getItem(id) { if (storageBlocked) throw Error('Blocked'); return saved.get(id) ?? null; },
     setItem(id, value) { if (storageBlocked) throw Error('Blocked'); saved.set(id, value); },
     removeItem(id) { if (storageBlocked) throw Error('Blocked'); saved.delete(id); },
   };
-  vm.runInNewContext(script, { document: { querySelectorAll: () => groups }, localStorage });
-  return groups;
+  const rendered = vm.runInNewContext(script + '\n' + cards +
+    '\ncatalog.map((outfit) => createOutfitCard(outfit, { feedbackIcons: true }));', {
+    document: { createElement: element, querySelectorAll: () => [] }, localStorage, catalog,
+  });
+  return Array.from(rendered, (card) => {
+    const group = card.children.find((child) => child.className === 'outfit-feedback');
+    group.buttons = group.querySelectorAll('[data-reaction]');
+    return group;
+  });
 }
 
-function states(group) { return group.buttons.map((button) => button.pressed); }
+function states(group) { return group.buttons.map((button) => button.getAttribute('aria-pressed')); }
 
 test('integration: Like, switch to Dislike, and restore saved selection on page initialization', () => {
   const saved = new Map();
@@ -49,16 +61,19 @@ test('integration: Like, switch to Dislike, and restore saved selection on page 
 
 test('every existing outfit has two labeled, initially unselected buttons', () => {
   const groups = loadPage();
-  assert.equal(groups.length, (html.match(/class="outfit-card"/g) || []).length);
+  assert.equal(groups.length, catalog.length);
   assert.equal(new Set(groups.map((group) => group.dataset.outfitId)).size, groups.length);
   assert.match(html, /<script src="outfit-feedback.js"><\/script>/);
+  assert.match(html, /<script src="outfit-cards.js"><\/script>/);
   groups.forEach((group) => {
     assert.deepEqual(group.buttons.map((button) => button.dataset.reaction), ['up', 'down']);
     assert.deepEqual(states(group), ['false', 'false']);
     group.buttons.forEach((button) => {
-      assert.match(button.tag, /type="button"/);
-      assert.match(button.tag, /aria-label="Thumbs (up|down) for [^"]+"/);
-      assert.match(button.tag, /aria-pressed="false"/);
+      assert.equal(button.type, 'button');
+      assert.match(button.getAttribute('aria-label'), /^Thumbs (up|down) for .+$/);
+      assert.equal(button.getAttribute('aria-pressed'), 'false');
+      assert.equal(button.children[0].getAttribute('aria-hidden'), 'true');
+      assert.equal(button.children[0].textContent, button.dataset.reaction === 'up' ? '👍' : '👎');
     });
   });
 });
@@ -69,9 +84,9 @@ for (const [index, reaction] of ['up', 'down'].entries()) {
     let group = loadPage(saved)[0];
     group.buttons[index].click();
     assert.equal(saved.get(key('everyday-casual')), reaction);
-    assert.equal(group.buttons[index].pressed, 'true');
+    assert.equal(group.buttons[index].getAttribute('aria-pressed'), 'true');
     group = loadPage(saved)[0];
-    assert.equal(group.buttons[index].pressed, 'true');
+    assert.equal(group.buttons[index].getAttribute('aria-pressed'), 'true');
     group.buttons[index].click();
     assert.deepEqual(states(group), ['false', 'false']);
     assert.equal(saved.has(key('everyday-casual')), false);
@@ -125,12 +140,6 @@ test('integration: saved reactions rank eligible outfits and reset clears only f
     getItem(id) { return saved.get(id) ?? null; },
     removeItem(id) { saved.delete(id); },
   };
-  const catalog = [...html.matchAll(/class="outfit-card" data-occasions="([^"]+)"([\s\S]*?)data-outfit-id="([^"]+)"/g)]
-    .map(([, occasions, markup, id]) => ({
-      id,
-      occasions: occasions.split(' '),
-      itemIds: [...markup.matchAll(/data-item-id="([^"]+)"/g)].map(([, itemId]) => itemId),
-    }));
   const candidates = catalog.filter(({ occasions }) => occasions.includes('work'));
   const ranked = () => rankOutfits(candidates, catalog.map((outfit) => ({
     ...outfit, reaction: readOutfitFeedback(outfit.id, storage),
