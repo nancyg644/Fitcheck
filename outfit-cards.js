@@ -13,7 +13,7 @@ function outfitPhotos(items) {
   return photos;
 }
 
-function createOutfitCard(outfit) {
+function createOutfitCard(outfit, { feedbackIcons = false } = {}) {
   const card = document.createElement('div');
   card.className = 'outfit-card';
   const heading = document.createElement('h3');
@@ -35,7 +35,14 @@ function createOutfitCard(outfit) {
     button.className = 'feedback-button';
     button.type = 'button';
     button.dataset.reaction = reaction;
-    button.textContent = label;
+    if (feedbackIcons) {
+      const icon = document.createElement('span');
+      icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = reaction === 'up' ? '👍' : '👎';
+      button.append(icon, ` ${label}`);
+    } else {
+      button.textContent = label;
+    }
     button.setAttribute('aria-label', `${action} for ${outfit.name}`);
     button.setAttribute('aria-pressed', 'false');
     feedback.append(button);

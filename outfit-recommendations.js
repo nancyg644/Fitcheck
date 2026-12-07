@@ -5,7 +5,7 @@ const outfitBrowse = (() => {
   const catalog = new Map(wardrobeCatalog.map((item) => [item.id, item]));
   const displayed = new Set();
   const outfits = getPredefinedOutfits(predefinedOutfits, wardrobeCatalog).map((outfit) => ({
-    ...outfit, card: createOutfitCard(outfit),
+    ...outfit, card: createOutfitCard(outfit, { feedbackIcons: true }),
   }));
   for (const { card } of outfits) grid.append(card);
   const registry = new Map(outfits.map((outfit) => [outfit.id, outfit]));

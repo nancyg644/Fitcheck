@@ -34,7 +34,8 @@ function loadPage(saved = new Map(), storageBlocked = false) {
     setItem(id, value) { if (storageBlocked) throw Error('Blocked'); saved.set(id, value); },
     removeItem(id) { if (storageBlocked) throw Error('Blocked'); saved.delete(id); },
   };
-  const rendered = vm.runInNewContext(script + '\n' + cards + '\ncatalog.map(createOutfitCard);', {
+  const rendered = vm.runInNewContext(script + '\n' + cards +
+    '\ncatalog.map((outfit) => createOutfitCard(outfit, { feedbackIcons: true }));', {
     document: { createElement: element, querySelectorAll: () => [] }, localStorage, catalog,
   });
   return Array.from(rendered, (card) => {
@@ -71,6 +72,8 @@ test('every existing outfit has two labeled, initially unselected buttons', () =
       assert.equal(button.type, 'button');
       assert.match(button.getAttribute('aria-label'), /^Thumbs (up|down) for .+$/);
       assert.equal(button.getAttribute('aria-pressed'), 'false');
+      assert.equal(button.children[0].getAttribute('aria-hidden'), 'true');
+      assert.equal(button.children[0].textContent, button.dataset.reaction === 'up' ? '👍' : '👎');
     });
   });
 });
