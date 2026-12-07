@@ -17,7 +17,9 @@ recommendation attributes. The generator builds a top-and-bottom pair or starts
 with a dress, adds suitable shoes, and considers a light layer or accessory.
 It rejects combinations without a common dress code or coordinated palette,
 and checks specific pairing rules for layering, denim, activewear, and formal
-dresses. A compatible jacket can extend a combination to cool weather.
+dresses. A compatible jacket or blazer can extend a combination to cool weather.
+Each piece is tagged menswear, womenswear, or unisex, and a generated outfit
+never combines a menswear piece with a womenswear piece.
 Walking requires walking-suitable shoes and room to move in the rest of the outfit.
 
 Every selected occasion and context filter must match. The generator keeps up
@@ -32,7 +34,7 @@ same ranked list, so the current filters and earlier cards stay in place.
 ### Compatibility rules
 
 `outfit-compatibility.js` holds every pairing rule as a named, documented entry
-in `compatibilityRules`. Rules read item attributes (category, color, shape,
+in `compatibilityRules`. Rules read item attributes (category, department, color, shape,
 places, and tags), never specific wardrobe IDs, so new catalog pieces are judged
 without code changes. Each rule runs at one or more generation stages: `pairing`
 (top and bottom), `footwear` (base and shoes), `core` (with an optional layer),
@@ -41,6 +43,7 @@ without code changes. Each rule runs at one or more generation stages: `pairing`
 
 | Rule | Stages | Rejects |
 | --- | --- | --- |
+| `compatible-departments` | pairing, footwear, core, accessory | Menswear and womenswear together; unisex pieces work with either |
 | `coordinated-palette` | pairing, footwear, core, accessory | More than one accent color, unless all accents are earth tones or all are rosy tones |
 | `shared-dress-code` | pairing, footwear, core | Pieces with no dress code in common |
 | `formal-dress-needs-heels` | footwear, core | Cocktail dresses or gowns without heels |
@@ -51,7 +54,7 @@ without code changes. Each rule runs at one or more generation stages: `pairing`
 | `running-shoes-stay-sporty` | core | Running shoes without activewear bottoms or a bulky top |
 | `trail-shoes-need-trail-ready-bottoms` | core | Hiking boots without activewear or non-denim mountain bottoms |
 | `layer-not-over-bulky-top` | core | A light layer over a bulky top |
-| `no-denim-layer-over-denim` | core | A denim layer on an outfit that already has denim |
+| `no-denim-layer-over-denim` | core | Any outer layer over a denim top or bottom |
 | `skip-styling-dependent-accessories` | accessory | Belts and scarves |
 | `dressy-outfits-get-dressy-accessories` | accessory | Anything but jewelry or a clutch on a dressy outfit |
 | `accessory-fits-outfit-context` | accessory | Accessories that miss any of the outfit's weather, dress code, setting, or activity |
@@ -67,8 +70,32 @@ both examples or if a rule names a specific wardrobe item.
 A generated outfit's ID is based on its stable wardrobe item IDs. Saved looks,
 wear records, and feedback can resolve that ID independently of the current
 recommendation list. Retain catalog records for retired pieces if existing
-saved outfits must remain readable. The seven predefined outfit IDs stay
-the same. Data remains local to the browser and no service is required.
+saved outfits must remain readable. The seven original predefined outfit IDs
+stay the same. Data remains local to the browser and no service is required.
+
+## Menswear outfits
+
+The wardrobe includes nine menswear pieces: a light blue oxford shirt, white
+tuxedo shirt, black merino turtleneck, sage linen camp shirt, khaki chino
+shorts, navy wool blazer, black velvet dinner jacket, black cap-toe oxfords,
+and brown suede Chelsea boots. Five curated menswear outfits cover every
+occasion: Boardroom Blue (Work), Turtleneck Date Night (Dinner Out and Date
+Night), Linen Weekend and Fall Weekend Layers (Casual Weekend), and Black Tie
+Ready (Party). They combine the new pieces with unisex pieces already in the
+wardrobe. The generator also builds menswear looks from them for every
+occasion. The menswear piece images are illustrations; replace any of them with
+a photo by saving it under the same file name in `images/`.
+
+## Show outfits for Male or Female
+
+On Home, **Show me outfits for** offers Male, Female, and Everyone. Male hides
+womenswear pieces and Female hides menswear pieces in Outfit Ideas and
+Wardrobe; unisex pieces always stay. An outfit is hidden if any of its pieces
+belongs to the other department. Everyone, the default, shows the whole
+wardrobe. The choice is saved in this browser's localStorage and the Outfits
+page shows it with a link back to Home. Saved outfits and wear history keep
+every bookmark and wear, whatever the current choice. If storage is blocked,
+Home says the choice could not be saved and everything stays visible.
 
 ## Personalized outfit order
 

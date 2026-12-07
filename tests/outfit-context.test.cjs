@@ -32,10 +32,14 @@ test('integration: catalog context stays within the occasion and clearing restor
     return rankOutfits(filterOutfitsByContext(candidates, criteria), feedback, preferences);
   };
   const ids = (results) => results.map(({ outfit }) => outfit.id);
-  assert.deepEqual(ids(search('occasion=casual-weekend')), ['everyday-casual', 'weekend-outing']);
-  assert.deepEqual(ids(search('occasion=casual-weekend&weather=hot')), ['weekend-outing']);
+  // Linen Weekend shares the liked white sneakers and adds the classic style, so it ranks above Weekend Outing.
+  assert.deepEqual(ids(search('occasion=casual-weekend')),
+    ['everyday-casual', 'linen-weekend', 'weekend-outing', 'fall-weekend-layers']);
+  assert.deepEqual(ids(search('occasion=casual-weekend&weather=hot')), ['linen-weekend', 'weekend-outing']);
+  assert.deepEqual(ids(search('occasion=casual-weekend&weather=cool')), ['fall-weekend-layers']);
   assert.deepEqual(ids(search('occasion=casual-weekend&weather=hot&dress-code=dressy')), []);
   assert.deepEqual(ids(search('occasion=dinner-out&weather=cool&dress-code=dressy&setting=outdoors')), []);
-  assert.deepEqual(ids(search('occasion=casual-weekend&weather=&dress-code=')), ['everyday-casual', 'weekend-outing']);
+  assert.deepEqual(ids(search('occasion=casual-weekend&weather=&dress-code=')),
+    ['everyday-casual', 'linen-weekend', 'weekend-outing', 'fall-weekend-layers']);
   assert.deepEqual(readStylePreferences(storage), preferences);
 });

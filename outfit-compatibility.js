@@ -12,7 +12,7 @@
 
 const paletteGroups = {
   neutrals: ['white', 'ivory', 'cream', 'black', 'charcoal', 'navy', 'denim', 'sand', 'taupe'],
-  earth: ['olive', 'sage', 'camel', 'cognac'],
+  earth: ['olive', 'sage', 'camel', 'cognac', 'brown'],
   rosy: ['burgundy', 'pink', 'blush'],
 };
 const formalDressShapes = ['gown', 'cocktail'];
@@ -28,6 +28,11 @@ function coordinatedColors(items) {
   return accents.length <= 1 ||
     accents.every((color) => paletteGroups.earth.includes(color)) ||
     accents.every((color) => paletteGroups.rosy.includes(color));
+}
+
+function mixesDepartments(items) {
+  const departments = new Set(items.map(({ department }) => department));
+  return departments.has('mens') && departments.has('womens');
 }
 
 function sharedDressCodes(items) {
@@ -52,6 +57,12 @@ function outfitParts(items, extra = {}) {
 }
 
 const compatibilityRules = [
+  {
+    name: 'compatible-departments',
+    stages: ['pairing', 'footwear', 'core', 'accessory'],
+    description: 'Unisex pieces pair with any department; menswear and womenswear do not mix.',
+    check: ({ items }) => !mixesDepartments(items),
+  },
   {
     name: 'coordinated-palette',
     stages: ['pairing', 'footwear', 'core', 'accessory'],
@@ -116,8 +127,8 @@ const compatibilityRules = [
   {
     name: 'no-denim-layer-over-denim',
     stages: ['core'],
-    description: 'A denim layer is not added when the outfit already includes denim.',
-    check: ({ body, layer }) => layer?.color !== 'denim' || !body.some(({ color }) => color === 'denim'),
+    description: 'A top or bottom made of denim is kept as the outermost garment in a generated outfit.',
+    check: ({ top, bottom, layer }) => !layer || (top?.color !== 'denim' && bottom?.color !== 'denim'),
   },
   {
     name: 'skip-styling-dependent-accessories',
@@ -150,23 +161,36 @@ const compatibilityRules = [
   },
 ];
 
+const rulesByStage = new Map();
+for (const rule of compatibilityRules) {
+  for (const stage of rule.stages) {
+    if (!rulesByStage.has(stage)) rulesByStage.set(stage, []);
+    rulesByStage.get(stage).push(rule);
+  }
+}
+
+function rulesForStages(stages) {
+  if (!Array.isArray(stages)) return rulesByStage.get(stages) ?? [];
+  return compatibilityRules.filter(({ stages: ruleStages }) =>
+    ruleStages.some((stage) => stages.includes(stage)));
+}
+
 // Returns the names of the rules a combination breaks at the given stages.
 function brokenCompatibilityRules(stages, items, extra) {
   const parts = outfitParts(items, extra);
-  const wanted = [].concat(stages);
-  return compatibilityRules
-    .filter(({ stages: ruleStages }) => ruleStages.some((stage) => wanted.includes(stage)))
+  return rulesForStages(stages)
     .filter(({ check }) => !check(parts))
     .map(({ name }) => name);
 }
 
 function isCompatible(stages, items, extra) {
-  return brokenCompatibilityRules(stages, items, extra).length === 0;
+  const parts = outfitParts(items, extra);
+  return rulesForStages(stages).every(({ check }) => check(parts));
 }
 
 if (typeof module !== 'undefined') {
   module.exports = {
     compatibilityRules, brokenCompatibilityRules, isCompatible, coordinatedColors,
-    sharedDressCodes, isTrailReadyBottom, outfitParts,
+    sharedDressCodes, isTrailReadyBottom, outfitParts, mixesDepartments,
   };
 }

@@ -44,13 +44,18 @@ async function openFitCheck(t, options) {
   return { page, errors, base: `http://127.0.0.1:${server.address().port}` };
 }
 
-// The legacy-only fixture preserves exact assertions for the original seven outfits.
-// Generated outfits are exercised without this fixture in the integration journeys below.
+// The legacy-only fixture preserves exact assertions for the original seven outfits, so it
+// hides generated outfits and the menswear cards. Both are exercised without this fixture below.
 async function openLegacyFitCheck(t, options) {
   const fitCheck = await openFitCheck(t, options);
   await fitCheck.page.route('**/outfit-generator.js', async (route) => {
     const response = await route.fetch();
     await route.fulfill({ response, body: (await response.text()) + '\ngenerateOutfits = () => [];' });
+  });
+  await fitCheck.page.route((url) => url.pathname === '/outfits.html', async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(/<!-- Menswear outfits -->[\s\S]*<!-- End menswear outfits -->/, '');
+    await route.fulfill({ response, body });
   });
   return fitCheck;
 }
@@ -660,8 +665,15 @@ test('system: sticky navigation leaves keyboard focus visible at 320 pixels', as
 test('system: Wardrobe combines category, season and destination and clears an empty result', async (t) => {
   const { page, base } = await openFitCheck(t);
   await page.goto(`${base}/index.html`);
-  assert.equal(await page.locator('.wardrobe-banner h2').innerText(), 'My wardrobe →');
-  await page.locator('.wardrobe-banner').click();
+  assert.equal(await page.locator('main .intro').innerText(),
+    'Discover outfit ideas for any occasion using the clothes you already own.');
+  assert.equal(await page.locator('main .occasion-card').count(), 5);
+  assert.equal(await page.locator('main a[href="wardrobe.html"], main a[href="cost-per-wear.html"]').count(), 0);
+  const nav = page.getByRole('navigation', { name: 'Main navigation' });
+  await nav.getByRole('link', { name: 'Cost per Wear', exact: true }).click();
+  await page.waitForURL(`${base}/cost-per-wear.html`, { waitUntil: 'load' });
+  await page.goBack();
+  await nav.getByRole('link', { name: /Wardrobe/ }).click();
   await page.waitForURL(`${base}/wardrobe.html`, { waitUntil: 'load' });
   const total = await page.locator('.clothing-card').count();
   const visible = page.locator('.clothing-card:visible');
@@ -691,6 +703,16 @@ test('system: generated outfits respect strict filters and Show more reveals six
     assert.ok(first.some((id) => id.startsWith('gen-v1:')), occasion);
     const bases = await page.evaluate((ids) => ids.map((id) => outfitBrowse.resolve(id).base), first);
     assert.equal(new Set(bases).size, first.length, occasion);
+    const rationales = await page.locator('.outfit-grid .outfit-card:visible').evaluateAll((cards) =>
+      cards.map((card) => ({
+        rationale: card.querySelector('.outfit-rationale')?.textContent,
+        items: [...card.querySelectorAll('.outfit-images img')].map((image) => image.alt),
+      })));
+    const label = await page.locator('.occasion-filters [aria-current="page"]').innerText();
+    for (const { rationale, items } of rationales) {
+      assert.ok(rationale?.startsWith(`Why this works for ${label}:`), rationale);
+      assert.ok(items.some((item) => rationale.includes(item)), rationale);
+    }
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
   }
   const query = 'occasion=casual-weekend&weather=cool&dress-code=casual&setting=both&activity=walking';
@@ -707,7 +729,9 @@ test('system: generated outfits respect strict filters and Show more reveals six
     const criteria = readOutfitContext(new URLSearchParams(location.search));
     return ids.every((id) => {
       const outfit = outfitBrowse.resolve(id);
-      return outfit.occasions.includes('casual-weekend') &&
+      // Curated cards keep their occasions on the card; generated outfits carry them directly.
+      const occasions = outfit.occasions ?? outfit.card.dataset.occasions.split(' ');
+      return occasions.includes('casual-weekend') &&
         matchOutfitContext(outfit.context, criteria).missed.length === 0;
     });
   }, expanded));
@@ -717,10 +741,154 @@ test('system: generated outfits respect strict filters and Show more reveals six
   assert.equal(new Set(all).size, all.length);
   await page.reload();
   assert.deepEqual(await ids(), first);
-  await page.goto(`${outfits}?occasion=dinner-out&weather=cool&dress-code=dressy&setting=outdoors`);
+  await page.goto(`${outfits}?occasion=dinner-out&weather=hot&dress-code=dressy&setting=outdoors`);
   assert.deepEqual(await ids(), []);
   assert.equal(await page.locator('#context-empty').isVisible(), true);
   assert.equal(await more.isVisible(), false);
+  assert.deepEqual(errors, []);
+});
+
+test('system: outfit controls work with the keyboard and feedback help also opens by touch', async (t) => {
+  const { page, base, errors } = await openFitCheck(t, {
+    viewport: { width: 320, height: 700 }, hasTouch: true,
+  });
+  await page.goto(`${base}/outfits.html?occasion=work`);
+  const refine = page.locator('#refine-outfit summary');
+  await refine.focus();
+  await page.keyboard.press('Enter');
+  assert.ok(await page.getByRole('button', { name: 'Apply context' }).isVisible());
+  await page.keyboard.press('Space');
+  assert.equal(await page.getByRole('button', { name: 'Apply context' }).isVisible(), false);
+
+  const help = page.locator('#feedback-help summary');
+  const instructions = page.locator('#feedback-help p');
+  await help.focus();
+  await page.keyboard.press('Enter');
+  assert.ok(await instructions.isVisible());
+  assert.match(await instructions.innerText(), /Like helps rank similar outfits higher.*Dislike helps rank similar outfits lower.*remove it/);
+  await page.keyboard.press('Space');
+  assert.equal(await instructions.isVisible(), false);
+  await help.tap();
+  assert.ok(await instructions.isVisible());
+  await help.tap();
+  assert.equal(await instructions.isVisible(), false);
+
+  const more = page.getByRole('button', { name: 'Show more outfits' });
+  assert.ok(await more.evaluate((button) =>
+    button.previousElementSibling.matches('.outfit-grid')));
+  await more.focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('.outfit-grid .outfit-card:visible').count(), 12);
+  assert.ok(await page.locator('.outfit-grid .outfit-card:visible').nth(6).locator('h3')
+    .evaluate((heading) => heading === document.activeElement));
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+  assert.deepEqual(errors, []);
+});
+
+test('system: every occasion shows menswear looks without mixing in womenswear pieces', async (t) => {
+  const { page, base, errors } = await openFitCheck(t, { viewport: { width: 320, height: 700 } });
+  const more = page.getByRole('button', { name: 'Show more outfits', exact: true });
+  const shown = () => page.locator('.outfit-grid .outfit-card:visible .outfit-feedback').evaluateAll((groups) =>
+    groups.map((group) => {
+      const departments = outfitBrowse.resolve(group.dataset.outfitId).items.map(({ department }) => department);
+      return { title: group.closest('.outfit-card').querySelector('h3').textContent, departments };
+    }));
+  const curated = {
+    work: ['Boardroom Blue'], 'dinner-out': ['Turtleneck Date Night'], 'date-night': ['Turtleneck Date Night'],
+    'casual-weekend': ['Linen Weekend', 'Fall Weekend Layers'], party: ['Black Tie Ready'],
+  };
+  for (const [occasion, titles] of Object.entries(curated)) {
+    await page.goto(`${base}/outfits.html?occasion=${occasion}`);
+    const first = await shown();
+    assert.ok(first.some(({ departments }) => departments.includes('mens')), occasion);
+    for (let i = 0; i < 30 && await more.isVisible(); i++) await more.click();
+    const all = await shown();
+    for (const title of titles) assert.ok(all.some((outfit) => outfit.title === title), `${occasion}: ${title}`);
+    for (const { title, departments } of all) {
+      assert.equal(departments.includes('mens') && departments.includes('womens'), false, `${occasion}: ${title}`);
+    }
+  }
+
+  await page.goto(`${base}/outfits.html?occasion=party&weather=cool&dress-code=dressy`);
+  assert.ok((await shown()).some(({ title }) => title === 'Black Tie Ready'));
+  const sizes = await page.evaluate(() => Promise.all(wardrobeCatalog.filter(({ department }) => department === 'mens')
+    .map(async ({ image }) => {
+      const { width, height } = await createImageBitmap(await (await fetch(image)).blob());
+      return `${width}x${height}`;
+    })));
+  assert.deepEqual(sizes, Array(9).fill('463x479'));
+
+  await page.goto(`${base}/wardrobe.html`);
+  await page.locator('#season-filter').selectOption('summer');
+  await page.locator('#place-filter').selectOption('beach');
+  const visible = await page.locator('.clothing-card:visible h3').allTextContents();
+  assert.ok(visible.includes('Sage Linen Camp Shirt') && visible.includes('Khaki Chino Shorts'));
+  assert.deepEqual(errors, []);
+});
+
+test('system: the Home gender choice filters Outfit Ideas and Wardrobe and keeps bookmarks', async (t) => {
+  const { page, base, errors } = await openFitCheck(t, { viewport: { width: 320, height: 700 } });
+  const radio = (name) => page.getByRole('radio', { name, exact: true });
+  const more = page.getByRole('button', { name: 'Show more outfits', exact: true });
+  const note = page.locator('#gender-note');
+  const browse = async (occasion) => {
+    await page.goto(`${base}/outfits.html?occasion=${occasion}`);
+    for (let i = 0; i < 30 && await more.isVisible(); i++) await more.click();
+    return page.locator('.outfit-grid .outfit-card:visible .outfit-feedback').evaluateAll((groups) => groups.map((group) => ({
+      title: group.closest('.outfit-card').querySelector('h3').textContent,
+      departments: outfitBrowse.resolve(group.dataset.outfitId).items.map(({ department }) => department),
+    })));
+  };
+  const choose = async (name) => {
+    await page.goto(`${base}/index.html`);
+    await radio(name).check();
+  };
+
+  await page.goto(`${base}/index.html`);
+  assert.equal(await radio('Everyone').isChecked(), true);
+  await choose('Female');
+  assert.equal(await page.locator('#gender-status').innerText(),
+    'Outfit Ideas and Wardrobe now show female and unisex pieces.');
+  let party = await browse('party');
+  assert.ok(party.some(({ title }) => title === 'Burgundy Evening'));
+  assert.equal(party.some(({ title }) => title === 'Black Tie Ready'), false);
+  assert.ok(party.every(({ departments }) => !departments.includes('mens')));
+  assert.equal(await note.innerText(), 'Showing female and unisex outfits. Change');
+  await page.getByRole('button', { name: 'Save Burgundy Evening', exact: true }).click();
+  await page.goto(`${base}/wardrobe.html`);
+  assert.equal(await page.locator('#filter-summary').innerText(), 'Showing all 51 pieces.');
+
+  await choose('Male');
+  await page.reload();
+  assert.equal(await radio('Male').isChecked(), true);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+  party = await browse('party');
+  assert.ok(party.some(({ title }) => title === 'Black Tie Ready'));
+  assert.ok(party.every(({ departments }) => !departments.includes('womens')));
+  assert.equal(await note.innerText(), 'Showing male and unisex outfits. Change');
+  await page.getByRole('link', { name: 'Saved (1)', exact: true }).click();
+  await page.getByRole('heading', { name: 'Saved outfits', exact: true }).waitFor();
+  assert.deepEqual(await page.locator('.outfit-grid .outfit-card:visible h3').allTextContents(), ['Burgundy Evening']);
+  assert.equal(await note.isVisible(), false);
+  await page.goto(`${base}/wardrobe.html`);
+  assert.equal(await page.locator('#filter-summary').innerText(), 'Showing all 37 pieces.');
+  await page.locator('[data-filter="dresses"]').click();
+  assert.equal(await page.locator('.clothing-card:visible').count(), 0);
+
+  await choose('Everyone');
+  assert.equal(await page.evaluate(() => localStorage.getItem('fitcheck:gender')), null);
+  party = await browse('party');
+  assert.ok(['Black Tie Ready', 'Burgundy Evening'].every((title) => party.some((outfit) => outfit.title === title)));
+  assert.equal(await note.isVisible(), false);
+
+  const blocked = await page.context().newPage();
+  blocked.on('pageerror', (error) => errors.push(error.message));
+  await blocked.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Blocked', 'SecurityError'); } });
+  });
+  await blocked.goto(`${base}/index.html`);
+  await blocked.getByRole('radio', { name: 'Male', exact: true }).check();
+  assert.match(await blocked.locator('#gender-status').innerText(), /could not be saved/);
   assert.deepEqual(errors, []);
 });
 
@@ -840,6 +1008,7 @@ test('system: analytics deduplicates searches, links wears explicitly, and expor
   await card.getByRole('button', { name: /^Thumbs up for/ }).click();
   await card.getByRole('button', { name: /^Save / }).click();
   const choose = card.getByRole('button', { name: /^Choose this outfit/ });
+  await page.clock.setFixedTime(start + 13_000);
   await choose.click();
   await choose.click();
   const choice = (await events()).filter(({ type }) => type === 'outfit_selected');
@@ -857,9 +1026,17 @@ test('system: analytics deduplicates searches, links wears explicitly, and expor
   await page.getByLabel('Date worn').fill('2026-11-25');
   await wearChoice.selectOption(choice[0].eventId);
   await dialog.getByRole('button', { name: 'Save wear' }).click();
+  assert.match(await card.getByText('Wear logged and linked to your outfit choice.', { exact: true }).innerText(),
+    /Wear logged and linked/);
+  assert.match(await card.locator('.wear-summary').innerText(), /Worn 3 times/);
   const logged = (await events()).filter(({ type }) => type === 'wear_logged');
   assert.equal(logged.filter(({ metadata }) => metadata.choiceId === null).length, 1);
   assert.equal(logged.filter(({ metadata }) => metadata.choiceId === choice[0].eventId).length, 2);
+  await card.getByRole('button', { name: `View wears for ${name}`, exact: true }).click();
+  await page.getByRole('heading', { name: 'Wear History', exact: true }).waitFor();
+  const dates = await page.locator('#wear-history-list time')
+    .evaluateAll((entries) => entries.map((entry) => entry.dateTime));
+  assert.deepEqual(dates, ['2026-11-25', '2026-11-24', '2026-11-24']);
   await page.evaluate(() => window.dispatchEvent(new ErrorEvent('error', { message: 'private content' })));
 
   await page.getByRole('link', { name: 'Style profile', exact: true }).click();
@@ -872,6 +1049,7 @@ test('system: analytics deduplicates searches, links wears explicitly, and expor
   assert.equal(await metric('Preliminary confirmed-wear rate').innerText(), '100%');
   assert.equal(await metric('Final confirmed-wear rate').innerText(), '—');
   assert.equal(await metric('Sessions within follow-up').innerText(), '1');
+  assert.equal(await metric('Average time to choose').innerText(), '13 s');
   assert.equal(await metric('Application errors').innerText(), '1');
   async function exportText(format) {
     const [download] = await Promise.all([
@@ -883,9 +1061,42 @@ test('system: analytics deduplicates searches, links wears explicitly, and expor
     return Buffer.concat(chunks).toString('utf8');
   }
   const json = await exportText('json');
-  assert.equal(JSON.parse(json).events.filter(({ type }) => type === 'wear_logged').length, 3);
+  const { events: exportedEvents, metrics } = JSON.parse(json);
+  assert.equal(exportedEvents.filter(({ type }) => type === 'wear_logged').length, 3);
   assert.doesNotMatch(json, /private content/);
-  assert.match(await exportText('csv'), /^sessionId,startedAt,finalized,wore,/);
+  const [header, ...lines] = (await exportText('csv')).split('\r\n');
+  const columns = header.split(',');
+  const rows = lines.map((line) => {
+    // The exporter quotes every data cell and doubles embedded quotes.
+    assert.match(line, /^"(?:[^"]|"")*"(?:,"(?:[^"]|"")*")*$/);
+    const values = Array.from(line.matchAll(/"((?:[^"]|"")*)"/g),
+      ([, value]) => value.replaceAll('""', '"'));
+    assert.equal(values.length, columns.length);
+    return Object.fromEntries(columns.map((column, index) => [column, values[index]]));
+  });
+  assert.equal(rows.length, metrics.totalSessions);
+  assert.equal(rows.length, 1);
+  const [sessionRow] = rows;
+  const sessionEvents = exportedEvents.filter(({ sessionId }) => sessionId === sessionRow.sessionId);
+  const sessionStart = sessionEvents.find(({ type }) => type === 'recommendation_session_started');
+  const selection = sessionEvents.find(({ type }) => type === 'outfit_selected');
+  const searches = sessionEvents.filter(({ type }) => type === 'context_filters_applied');
+  const impressions = sessionEvents.filter(({ type }) => type === 'recommendations_displayed')
+    .reduce((total, { metadata }) => total + metadata.outfitIds.length, 0);
+  assert.equal(sessionRow.startedAt, sessionStart.timestamp);
+  assert.equal(searches.length, 2);
+  assert.equal(Number(sessionRow.searches), searches.length);
+  assert.ok(impressions >= 12);
+  assert.equal(Number(sessionRow.impressions), impressions);
+  assert.equal(Number(sessionRow.timeToSelectSeconds),
+    (Date.parse(selection.timestamp) - Date.parse(sessionStart.timestamp)) / 1000);
+  assert.equal(Number(sessionRow.timeToSelectSeconds), metrics.averageSelectionSeconds);
+  assert.equal(metrics.averageSelectionSeconds, 13);
+  assert.ok(exportedEvents.some(({ type, metadata }) =>
+    type === 'wear_logged' && metadata.choiceId === selection.eventId));
+  assert.equal(sessionRow.wore, 'true');
+  assert.equal(metrics.preliminaryWearRate, 1);
+  assert.equal(sessionRow.finalized, 'false');
 
   await page.clock.setFixedTime(start + 15 * 86_400_000);
   await page.reload();
@@ -899,8 +1110,27 @@ test('system: analytics deduplicates searches, links wears explicitly, and expor
   await row(first).getByRole('button', { name: /^Edit date/ }).click();
   await page.getByLabel('Date worn').fill('2026-11-23');
   await dialog.getByRole('button', { name: 'Save wear' }).click();
+  assert.equal(await row(first).locator('time').getAttribute('datetime'), '2026-11-23');
+  const afterEdit = await events();
+  assert.equal(afterEdit.find(({ type, metadata }) =>
+    type === 'wear_edited' && metadata.wearId === first.metadata.wearId)?.metadata.wearDate, '2026-11-23');
+  const confirmedWearRates = () => page.evaluate(() => {
+    const { preliminaryWearRate, finalWearRate } = summarizeAnalytics(fitcheckAnalytics.snapshot());
+    return [preliminaryWearRate, finalWearRate];
+  });
+  assert.deepEqual(await confirmedWearRates(), [1, 1]);
+
+  page.once('dialog', (prompt) => prompt.dismiss());
+  await row(second).getByRole('button', { name: /^Delete wear/ }).click();
+  assert.ok(await row(second).isVisible());
+  assert.deepEqual(await events(), afterEdit);
+  assert.deepEqual(await confirmedWearRates(), [1, 1]);
+
   page.once('dialog', (prompt) => prompt.accept());
   await row(second).getByRole('button', { name: /^Delete wear/ }).click();
+  assert.equal(await row(second).count(), 0);
+  assert.ok(await row(first).isVisible());
+  assert.deepEqual(await confirmedWearRates(), [0, 0]);
   await page.goto(`${base}/profile.html`);
   await page.getByText('Local analytics', { exact: true }).click();
   assert.equal(await metric('Preliminary confirmed-wear rate').innerText(), '0%');
@@ -922,6 +1152,71 @@ test('system: analytics deduplicates searches, links wears explicitly, and expor
   await page.getByLabel('Date worn').fill('2026-11-24');
   await dialog.getByRole('button', { name: 'Save wear' }).click();
   assert.equal((await events()).find(({ type }) => type === 'wear_edited').metadata.choiceId, null);
+  assert.deepEqual(errors, []);
+});
+
+test('system: Cost per Wear calculates manual prices and rounds to cents', async (t) => {
+  const { page, base, errors } = await openFitCheck(t);
+  await page.goto(`${base}/cost-per-wear.html`);
+  const price = page.getByLabel('Purchase price ($)', { exact: true });
+  const wears = page.getByLabel('Number of times worn', { exact: true });
+  const amount = page.locator('#result-amount');
+  for (const [purchasePrice, wearCount, expected] of [
+    ['120', '15', '$8.00'],
+    ['10', '3', '$3.33'],
+    ['0', '2', '$0.00'],
+    ['19.99', '2', '$10.00'],
+    ['.50', '2', '$0.25'],
+  ]) {
+    await price.fill(purchasePrice);
+    await wears.fill(wearCount);
+    await page.getByRole('button', { name: 'Calculate', exact: true }).click();
+    await amount.waitFor({ state: 'visible' });
+    assert.equal(await amount.innerText(), expected);
+  }
+  assert.deepEqual(errors, []);
+});
+
+test('system: Cost per Wear rejects invalid inputs and Clear resets the form', async (t) => {
+  const { page, base, errors } = await openFitCheck(t);
+  await page.goto(`${base}/cost-per-wear.html`);
+  const item = page.getByLabel('Clothing item (optional)', { exact: true });
+  const price = page.getByLabel('Purchase price ($)', { exact: true });
+  const wears = page.getByLabel('Number of times worn', { exact: true });
+  const calculate = page.getByRole('button', { name: 'Calculate', exact: true });
+  const clear = page.getByRole('button', { name: 'Clear', exact: true });
+  const result = page.locator('#result');
+  const error = page.getByRole('alert');
+
+  await item.fill('Denim jacket');
+  await price.fill('20');
+  await wears.fill('2');
+  await calculate.click();
+  await result.waitFor({ state: 'visible' });
+  await clear.click();
+  assert.equal(await item.inputValue(), '');
+  assert.equal(await price.inputValue(), '');
+  assert.equal(await wears.inputValue(), '');
+  assert.equal(await result.isVisible(), false);
+
+  for (const [purchasePrice, wearCount, expectedMessage] of [
+    ['', '2', /valid purchase price/],
+    ['-1', '2', /valid purchase price/],
+    ['12.345', '2', /valid purchase price/],
+    ['12', '', /whole number of wears/],
+    ['12', '0', /whole number of wears/],
+    ['12', '1.5', /whole number of wears/],
+  ]) {
+    await price.fill(purchasePrice);
+    await wears.fill(wearCount);
+    await calculate.click();
+    assert.match(await error.innerText(), expectedMessage);
+    assert.equal(await result.isVisible(), false);
+  }
+  await clear.click();
+  assert.equal(await price.inputValue(), '');
+  assert.equal(await wears.inputValue(), '');
+  assert.equal(await error.isVisible(), false);
   assert.deepEqual(errors, []);
 });
 

@@ -99,6 +99,76 @@
       margin-bottom: 30px;
     }
 
+    /* Gender picker: filters Outfit Ideas and Wardrobe */
+
+    .gender-picker {
+      border: 0;
+      padding: 0;
+      margin: -12px 0 24px;
+      min-width: 0;
+    }
+
+    .gender-picker legend {
+      color: #b66d4b;
+      font-size: 10px;
+      letter-spacing: 2px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 0;
+      margin-bottom: 10px;
+    }
+
+    .gender-options {
+      display: flex;
+      gap: 8px;
+    }
+
+    .gender-options label {
+      position: relative;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 42px;
+      background: #ffffff;
+      border: 1px solid #eae3da;
+      border-radius: 999px;
+      color: #6f655b;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .gender-options input {
+      position: absolute;
+      inset: 0;
+      margin: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .gender-options label:has(input:checked) {
+      background: #29241f;
+      border-color: #29241f;
+      color: #ffffff;
+    }
+
+    .gender-options label:has(input:focus-visible) {
+      outline: 3px solid #b66d4b;
+      outline-offset: 2px;
+    }
+
+    .gender-status {
+      color: #8d8379;
+      font-size: 12px;
+      line-height: 1.5;
+      margin: 10px 0 0;
+    }
+
+    .gender-status:empty {
+      display: none;
+    }
+
     /* Occasion cards */
 
     .occasion-grid {
@@ -192,34 +262,6 @@
       flex-shrink: 0;
     }
 
-    /* Wardrobe banner */
-
-    .wardrobe-banner {
-      display: block;
-      background: #29241f;
-      color: white;
-      padding: 24px;
-      border-radius: 22px;
-      margin-top: 28px;
-      text-decoration: none;
-    }
-
-    .wardrobe-banner .eyebrow {
-      color: #d9b58e;
-    }
-
-    .wardrobe-banner h2 {
-      font-size: 30px;
-      line-height: 1.1;
-      margin: 12px 0;
-    }
-
-    .wardrobe-banner p {
-      font-size: 12px;
-      color: #dcd3c9;
-      margin: 0;
-    }
-
     /* Bottom navigation */
 
     .bottom-nav {
@@ -251,17 +293,6 @@
       color: #b66d4b;
       font-weight: 700;
     }
-    /* Link to the cost-per-wear calculator */
-    .tool-link {
-      margin-top: 12px;
-      color: inherit;
-      text-decoration: none;
-    }
-
-    .tool-link:focus-visible {
-      outline: 3px solid #b66d4b;
-      outline-offset: 2px;
-    }
   </style>
 </head>
 
@@ -280,8 +311,18 @@
       <h1>What are we dressing for?</h1>
 
       <p class="intro">
-        Pick an occasion and we'll curate outfits from your wardrobe.
+        Discover outfit ideas for any occasion using the clothes you already own.
       </p>
+
+      <fieldset class="gender-picker">
+        <legend>Show me outfits for</legend>
+        <div class="gender-options">
+          <label><input type="radio" name="gender" value="male">Male</label>
+          <label><input type="radio" name="gender" value="female">Female</label>
+          <label><input type="radio" name="gender" value="" checked>Everyone</label>
+        </div>
+        <p class="gender-status" id="gender-status" role="status"></p>
+      </fieldset>
 
       <div class="occasion-grid">
 
@@ -363,21 +404,6 @@
 
       </div>
 
-      <!-- Wardrobe banner -->
-      <a class="wardrobe-banner" href="wardrobe.html">
-        <span class="eyebrow">✦ YOUR WARDROBE</span>
-        <h2>My wardrobe →</h2>
-        <p>Rediscover what you already own →</p>
-      </a>
-      <!-- Cost-per-wear calculator: new feature page -->
-      <a class="occasion-card tool-link" href="cost-per-wear.html">
-        <span class="occasion-icon" aria-hidden="true">$</span>
-        <div class="occasion-text">
-          <h3>Cost Per Wear</h3>
-          <p>Discover the value of your favorite pieces</p>
-        </div>
-        <span class="occasion-arrow" aria-hidden="true">›</span>
-      </a>
     </main>
 
     <!-- Bottom navigation -->
@@ -394,9 +420,15 @@
         <span>✧</span>
         Outfits
       </a>
+      <a href="cost-per-wear.html">
+        <span aria-hidden="true">$</span>
+        Cost per Wear
+      </a>
     </nav>
 
   </div>
+  <script src="gender-preference.js"></script>
+  <script src="gender-picker.js"></script>
   <script src="sticky-nav-focus.js"></script>
 </body>
 </html>

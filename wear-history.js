@@ -89,15 +89,25 @@ function setupWearHistory(resolveOutfit) {
 
   function save(id, entry) {
     const prior = entries.get(id);
+    let message;
     if (writeWearEntry(id, entry)) {
       unsavedChanges.delete(id);
-      globalThis.fitcheckAnalytics?.wear(entry ? (prior ? 'wear_edited' : 'wear_logged') : 'wear_deleted', entry, prior);
+      const event = globalThis.fitcheckAnalytics?.wear(
+        entry ? (prior ? 'wear_edited' : 'wear_logged') : 'wear_deleted', entry, prior);
+      if (!entry) message = 'Wear deleted.';
+      else if (prior) message = 'Wear date updated.';
+      else if (event?.metadata.choiceId) message = 'Wear logged and linked to your outfit choice.';
+      else if (entry.analyticsChoice) message = 'Wear logged. The link to your outfit choice could not be recorded.';
+      else message = 'Wear logged.';
     } else {
       unsavedChanges.set(id, entry);
+      message = 'Browser storage is unavailable. Wear changes may be lost when you leave or refresh.';
     }
+    const cardStatus = !prior && entry ? controls.get(entry.outfitId)?.status : null;
+    if (cardStatus) cardStatus.textContent = unsavedChanges.has(id) ? '' : message;
     status.textContent = unsavedChanges.size
       ? 'Browser storage is unavailable. Wear changes may be lost when you leave or refresh.'
-      : '';
+      : cardStatus ? '' : message;
     refreshRecords();
   }
 
@@ -169,6 +179,9 @@ function setupWearHistory(resolveOutfit) {
     if (controls.has(id)) return;
     const summary = document.createElement('p');
     summary.className = 'wear-summary';
+    const cardStatus = document.createElement('p');
+    cardStatus.className = 'outfit-choice-status';
+    cardStatus.setAttribute('role', 'status');
     const actions = document.createElement('div');
     actions.className = 'wear-actions';
     actions.append(
@@ -179,8 +192,8 @@ function setupWearHistory(resolveOutfit) {
         requestAnimationFrame(() => filter.focus());
       }),
     );
-    card.append(summary, actions);
-    controls.set(id, { card, name, summary });
+    card.append(summary, actions, cardStatus);
+    controls.set(id, { card, name, summary, status: cardStatus });
     addFilterOption({ id, name });
     renderControls();
   }

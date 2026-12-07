@@ -17,6 +17,9 @@ const casualOutdoors = { weather: ['hot'], 'dress-code': ['casual'], setting: ['
 
 // Each rule has at least one appropriate and one inappropriate combination.
 const cases = [
+  { rule: 'compatible-departments', stage: ['pairing', 'footwear', 'core', 'accessory'],
+    ok: ['white-tuxedo-shirt', 'black-tuxedo-trousers', 'black-cap-toe-oxfords'],
+    bad: ['white-tuxedo-shirt', 'black-tuxedo-trousers', 'silver-strappy-heels'] },
   { rule: 'coordinated-palette', stage: 'pairing',
     ok: ['pink-blouse', 'charcoal-pleated-trousers'], bad: ['pink-blouse', 'olive-cargo-pants'] },
   { rule: 'shared-dress-code', stage: 'pairing',
@@ -87,6 +90,12 @@ test('appropriate core outfits pass every rule at once', () => {
   assert.ok(isCompatible('core', pieces(['white-poplin-shirt', 'camel-chinos', 'black-leather-loafers'])));
   assert.ok(isCompatible('core', pieces(['emerald-velvet-evening-gown', 'black-pointed-toe-pumps'])));
   assert.ok(isCompatible('core', pieces(['charcoal-hoodie', 'black-leggings', 'taupe-hiking-boots'])));
+  assert.ok(isCompatible('core', pieces([
+    'white-tshirt', 'olive-cargo-pants', 'brown-suede-chelsea-boots',
+  ])));
+  assert.ok(brokenCompatibilityRules('core', pieces([
+    'white-tshirt', 'blue-jeans', 'white-sneakers', 'navy-wool-blazer',
+  ])).includes('no-denim-layer-over-denim'));
 });
 
 test('a combination that breaks several rules reports each by name', () => {

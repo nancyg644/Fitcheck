@@ -30,11 +30,12 @@ test('integration: stored profile ranks the tagged occasion catalog and reset pr
   const ranked = () => rankOutfits(work, catalog.map((outfit) => ({
     ...outfit, reaction: readOutfitFeedback(outfit.id, storage),
   })), readStylePreferences(storage)).map(({ outfit }) => outfit.id);
-  assert.deepEqual(ranked(), [id, 'office-polish']);
+  assert.deepEqual(ranked(), [id, 'office-polish', 'boardroom-blue']);
   assert.equal(saveStylePreferences({ styles: ['minimalist'], colors: ['neutrals'], priority: 'balanced' }, storage), true);
-  assert.deepEqual(ranked(), ['office-polish', id]);
+  // Office Polish matches all three choices, Boardroom Blue matches neutrals and balanced, Smart Casual only balanced.
+  assert.deepEqual(ranked(), ['office-polish', 'boardroom-blue', id]);
   data.set(`fitcheck:outfit-feedback:${id}`, 'up');
-  assert.deepEqual(ranked(), [id, 'office-polish']);
+  assert.deepEqual(ranked(), [id, 'office-polish', 'boardroom-blue']);
   assert.equal(saveStylePreferences(null, storage), true);
   assert.equal(readOutfitFeedback(id, storage), 'up');
   const known = new Set(catalog.map((outfit) => outfit.id));

@@ -1,5 +1,5 @@
 const outfitRules = typeof module !== 'undefined' ? require('./outfit-compatibility.js') :
-  { isCompatible, coordinatedColors };
+  { isCompatible, coordinatedColors, mixesDepartments };
 const generatedOutfitPrefix = 'gen-v1:';
 const occasionNames = {
   work: 'Work', 'dinner-out': 'Dinner Out', 'date-night': 'Date Night',
@@ -36,7 +36,7 @@ function describeGeneratedOutfit(items) {
     itemIds: items.map(({ id }) => id),
     items,
     name: `${body.map(({ name }) => name).join(' and ')} with ${shoes.name}` +
-      (layer ? ` and a ${layer.color} layer` : ''),
+      (layer ? ` and ${layer.name}` : ''),
     base: body.map(({ id }) => id).join('+'),
     occasions: intersectOutfitTags(items, 'occasions').filter((occasion) =>
       occasion === 'casual-weekend' ? dressCodes.includes('casual') :
@@ -134,5 +134,6 @@ function generateOutfits(items, occasion, criteria, matchesContext, likedIds = n
 if (typeof module !== 'undefined') {
   module.exports = {
     generateOutfits, generatedOutfitId, resolveGeneratedOutfit, coordinatedColors: outfitRules.coordinatedColors,
+    mixesDepartments: outfitRules.mixesDepartments,
   };
 }
