@@ -1,3 +1,18 @@
+// Generated outfits never combine a menswear piece with a womenswear piece. Every other piece is unisex.
+const menswearPieceIds = new Set([
+  'light-blue-oxford-shirt', 'white-tuxedo-shirt', 'black-merino-turtleneck', 'sage-linen-camp-shirt',
+  'khaki-chino-shorts', 'navy-wool-blazer', 'black-velvet-dinner-jacket', 'black-cap-toe-oxfords',
+  'brown-suede-chelsea-boots',
+]);
+const womenswearPieceIds = new Set([
+  'black-dress', 'pink-blouse', 'olive-ribbed-tank', 'ivory-silk-blouse', 'black-satin-halter-top',
+  'silver-sequin-top', 'black-leggings', 'indigo-denim-midi-skirt', 'navy-pencil-skirt',
+  'champagne-satin-midi-skirt', 'sage-cotton-t-shirt-dress', 'coral-linen-sundress', 'navy-belted-shirt-dress',
+  'burgundy-satin-cocktail-dress', 'emerald-velvet-evening-gown', 'gold-hoop-earrings', 'navy-silk-scarf',
+  'pearl-drop-earrings', 'silver-evening-clutch', 'blush-ballet-flats', 'black-pointed-toe-pumps',
+  'silver-strappy-heels', 'burgundy-velvet-evening-heels',
+]);
+
 // One record per wardrobe piece. Image filenames follow the stable item IDs.
 // ID, name, category, seasons, trip places, color, color preferences, weather, dress codes, styles, setting, activity, silhouette/use.
 const wardrobeCatalog = [
@@ -17,6 +32,10 @@ const wardrobeCatalog = [
   ["ivory-silk-blouse","Ivory Silk Blouse","tops","spring summer fall winter","city","ivory","neutrals","warm cool","smart-casual dressy","classic polished","indoors","walking seated","regular"],
   ["black-satin-halter-top","Black Satin Halter Top","tops","spring summer","city","black","neutrals dark-colors","hot warm","dressy","trendy polished","indoors","walking seated","fitted"],
   ["silver-sequin-top","Silver Sequin Top","tops","fall winter","city","silver","neutrals","warm","dressy","bold trendy","indoors","walking seated","statement"],
+  ["light-blue-oxford-shirt","Light Blue Oxford Shirt","tops","spring summer fall winter","city","blue","pastels","warm cool","casual smart-casual","classic polished","both","walking seated","regular"],
+  ["white-tuxedo-shirt","White Tuxedo Shirt","tops","spring summer fall winter","city","white","neutrals","warm cool","dressy","classic polished","indoors","walking seated","regular"],
+  ["black-merino-turtleneck","Black Merino Turtleneck","tops","fall winter","city","black","neutrals dark-colors","cool","smart-casual dressy","minimalist polished","both","walking seated","fitted"],
+  ["sage-linen-camp-shirt","Sage Linen Camp Shirt","tops","spring summer","beach city","sage","earth-tones pastels","hot warm","casual","casual trendy","both","walking seated","regular"],
   ["light-wash-denim-shorts","Light-Wash Denim Shorts","bottoms","spring summer","beach city","denim","neutrals","hot warm","casual","casual","both","walking seated","shorts"],
   ["black-leggings","Black Leggings","bottoms","spring fall winter","city mountains","black","neutrals dark-colors","cool","casual","casual minimalist","both","walking seated","active"],
   ["olive-cargo-pants","Olive Cargo Pants","bottoms","spring fall","city mountains","olive","earth-tones","warm cool","casual","casual trendy","both","walking seated","wide"],
@@ -27,11 +46,14 @@ const wardrobeCatalog = [
   ["navy-pencil-skirt","Navy Pencil Skirt","bottoms","spring fall winter","city","navy","neutrals dark-colors","warm cool","smart-casual","classic polished","both","seated","tailored"],
   ["champagne-satin-midi-skirt","Champagne Satin Midi Skirt","bottoms","spring summer fall","city","champagne","neutrals","hot warm","dressy","trendy polished","indoors","walking seated","fluid"],
   ["black-tuxedo-trousers","Black Tuxedo Trousers","bottoms","spring summer fall winter","city","black","neutrals dark-colors","warm cool","dressy","classic polished","indoors","walking seated","straight"],
+  ["khaki-chino-shorts","Khaki Chino Shorts","bottoms","spring summer","beach city","sand","neutrals earth-tones","hot warm","casual","classic casual","both","walking seated","shorts"],
   ["sage-cotton-t-shirt-dress","Sage Cotton T-Shirt Dress","dresses","spring summer","beach city","sage","earth-tones pastels","hot warm","casual","casual minimalist","both","walking seated","dress"],
   ["coral-linen-sundress","Coral Linen Sundress","dresses","spring summer","beach city","coral","bright-colors","hot warm","casual","casual bold","both","walking seated","dress"],
   ["navy-belted-shirt-dress","Navy Belted Shirt Dress","dresses","spring summer fall","city","navy","neutrals dark-colors","warm cool","smart-casual","classic polished","both","walking seated","dress"],
   ["burgundy-satin-cocktail-dress","Burgundy Satin Cocktail Dress","dresses","spring summer fall winter","city","burgundy","dark-colors","warm","dressy","polished bold","indoors","seated","cocktail"],
   ["emerald-velvet-evening-gown","Emerald Velvet Evening Gown","dresses","fall winter","city","emerald","dark-colors","cool","dressy","bold polished","indoors","seated","gown"],
+  ["navy-wool-blazer","Navy Wool Blazer","outerwear","spring fall winter","city","navy","neutrals dark-colors","cool","smart-casual dressy","classic polished","both","walking seated","blazer"],
+  ["black-velvet-dinner-jacket","Black Velvet Dinner Jacket","outerwear","fall winter","city","black","neutrals dark-colors","cool","dressy","bold polished","indoors","walking seated","blazer"],
   ["olive-baseball-cap","Olive Baseball Cap","accessories","spring summer fall","beach city mountains","olive","earth-tones","hot warm","casual","casual","outdoors","walking seated","sun"],
   ["natural-straw-tote","Natural Straw Tote","accessories","spring summer","beach city","sand","neutrals earth-tones","hot warm","casual","casual classic","outdoors","walking seated","sun"],
   ["tortoiseshell-sunglasses","Tortoiseshell Sunglasses","accessories","spring summer","beach city mountains","camel","earth-tones","hot warm cool","casual smart-casual","classic","outdoors","walking seated","sun"],
@@ -52,8 +74,11 @@ const wardrobeCatalog = [
   ["black-pointed-toe-pumps","Black Pointed-Toe Pumps","shoes","spring summer fall winter","city","black","neutrals dark-colors","warm cool","smart-casual dressy","classic polished","indoors","seated","heel"],
   ["silver-strappy-heels","Silver Strappy Heels","shoes","spring summer fall","city","silver","neutrals","hot warm","dressy","trendy bold","indoors","seated","heel"],
   ["burgundy-velvet-evening-heels","Burgundy Velvet Evening Heels","shoes","fall winter","city","burgundy","dark-colors","cool","dressy","polished bold","indoors","seated","heel"],
+  ["black-cap-toe-oxfords","Black Cap-Toe Oxfords","shoes","spring summer fall winter","city","black","neutrals dark-colors","warm cool","smart-casual dressy","classic polished","both","walking seated","oxford"],
+  ["brown-suede-chelsea-boots","Brown Suede Chelsea Boots","shoes","fall winter","city","brown","earth-tones dark-colors","cool","casual smart-casual","classic casual","both","walking seated","chelsea"],
 ].map(([id, name, category, seasons, places, color, colors, weather, dressCodes, styles, setting, activity, shape]) => ({
   id, name, category, color, shape, image: `images/${id}.jpg`,
+  department: menswearPieceIds.has(id) ? 'mens' : womenswearPieceIds.has(id) ? 'womens' : 'unisex',
   seasons: seasons.split(' '), places: places.split(' '), colors: colors.split(' '),
   weather: weather.split(' '), dressCodes: dressCodes.split(' '), styles: styles.split(' '),
   setting: setting === 'both' ? ['indoors', 'outdoors'] : [setting], activity: activity.split(' '),

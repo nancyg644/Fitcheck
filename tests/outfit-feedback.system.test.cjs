@@ -44,13 +44,18 @@ async function openFitCheck(t, options) {
   return { page, errors, base: `http://127.0.0.1:${server.address().port}` };
 }
 
-// The legacy-only fixture preserves exact assertions for the original seven outfits.
-// Generated outfits are exercised without this fixture in the integration journeys below.
+// The legacy-only fixture preserves exact assertions for the original seven outfits, so it
+// hides generated outfits and the menswear cards. Both are exercised without this fixture below.
 async function openLegacyFitCheck(t, options) {
   const fitCheck = await openFitCheck(t, options);
   await fitCheck.page.route('**/outfit-generator.js', async (route) => {
     const response = await route.fetch();
     await route.fulfill({ response, body: (await response.text()) + '\ngenerateOutfits = () => [];' });
+  });
+  await fitCheck.page.route((url) => url.pathname === '/outfits.html', async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(/<!-- Menswear outfits -->[\s\S]*<!-- End menswear outfits -->/, '');
+    await route.fulfill({ response, body });
   });
   return fitCheck;
 }
@@ -707,7 +712,9 @@ test('system: generated outfits respect strict filters and Show more reveals six
     const criteria = readOutfitContext(new URLSearchParams(location.search));
     return ids.every((id) => {
       const outfit = outfitBrowse.resolve(id);
-      return outfit.occasions.includes('casual-weekend') &&
+      // Curated cards keep their occasions on the card; generated outfits carry them directly.
+      const occasions = outfit.occasions ?? outfit.card.dataset.occasions.split(' ');
+      return occasions.includes('casual-weekend') &&
         matchOutfitContext(outfit.context, criteria).missed.length === 0;
     });
   }, expanded));
@@ -717,10 +724,117 @@ test('system: generated outfits respect strict filters and Show more reveals six
   assert.equal(new Set(all).size, all.length);
   await page.reload();
   assert.deepEqual(await ids(), first);
-  await page.goto(`${outfits}?occasion=dinner-out&weather=cool&dress-code=dressy&setting=outdoors`);
+  await page.goto(`${outfits}?occasion=dinner-out&weather=hot&dress-code=dressy&setting=outdoors`);
   assert.deepEqual(await ids(), []);
   assert.equal(await page.locator('#context-empty').isVisible(), true);
   assert.equal(await more.isVisible(), false);
+  assert.deepEqual(errors, []);
+});
+
+test('system: every occasion shows menswear looks without mixing in womenswear pieces', async (t) => {
+  const { page, base, errors } = await openFitCheck(t, { viewport: { width: 320, height: 700 } });
+  const more = page.getByRole('button', { name: 'Show more outfits', exact: true });
+  const shown = () => page.locator('.outfit-grid .outfit-card:visible .outfit-feedback').evaluateAll((groups) =>
+    groups.map((group) => {
+      const departments = outfitBrowse.resolve(group.dataset.outfitId).items.map(({ department }) => department);
+      return { title: group.closest('.outfit-card').querySelector('h3').textContent, departments };
+    }));
+  const curated = {
+    work: ['Boardroom Blue'], 'dinner-out': ['Turtleneck Date Night'], 'date-night': ['Turtleneck Date Night'],
+    'casual-weekend': ['Linen Weekend', 'Fall Weekend Layers'], party: ['Black Tie Ready'],
+  };
+  for (const [occasion, titles] of Object.entries(curated)) {
+    await page.goto(`${base}/outfits.html?occasion=${occasion}`);
+    const first = await shown();
+    assert.ok(first.some(({ departments }) => departments.includes('mens')), occasion);
+    for (let i = 0; i < 30 && await more.isVisible(); i++) await more.click();
+    const all = await shown();
+    for (const title of titles) assert.ok(all.some((outfit) => outfit.title === title), `${occasion}: ${title}`);
+    for (const { title, departments } of all) {
+      assert.equal(departments.includes('mens') && departments.includes('womens'), false, `${occasion}: ${title}`);
+    }
+  }
+
+  await page.goto(`${base}/outfits.html?occasion=party&weather=cool&dress-code=dressy`);
+  assert.ok((await shown()).some(({ title }) => title === 'Black Tie Ready'));
+  const sizes = await page.evaluate(() => Promise.all(wardrobeCatalog.filter(({ department }) => department === 'mens')
+    .map(async ({ image }) => {
+      const { width, height } = await createImageBitmap(await (await fetch(image)).blob());
+      return `${width}x${height}`;
+    })));
+  assert.deepEqual(sizes, Array(9).fill('463x479'));
+
+  await page.goto(`${base}/wardrobe.html`);
+  await page.locator('#season-filter').selectOption('summer');
+  await page.locator('#place-filter').selectOption('beach');
+  const visible = await page.locator('.clothing-card:visible h3').allTextContents();
+  assert.ok(visible.includes('Sage Linen Camp Shirt') && visible.includes('Khaki Chino Shorts'));
+  assert.deepEqual(errors, []);
+});
+
+test('system: the Home gender choice filters Outfit Ideas and Wardrobe and keeps bookmarks', async (t) => {
+  const { page, base, errors } = await openFitCheck(t, { viewport: { width: 320, height: 700 } });
+  const radio = (name) => page.getByRole('radio', { name, exact: true });
+  const more = page.getByRole('button', { name: 'Show more outfits', exact: true });
+  const note = page.locator('#gender-note');
+  const browse = async (occasion) => {
+    await page.goto(`${base}/outfits.html?occasion=${occasion}`);
+    for (let i = 0; i < 30 && await more.isVisible(); i++) await more.click();
+    return page.locator('.outfit-grid .outfit-card:visible .outfit-feedback').evaluateAll((groups) => groups.map((group) => ({
+      title: group.closest('.outfit-card').querySelector('h3').textContent,
+      departments: outfitBrowse.resolve(group.dataset.outfitId).items.map(({ department }) => department),
+    })));
+  };
+  const choose = async (name) => {
+    await page.goto(`${base}/index.html`);
+    await radio(name).check();
+  };
+
+  await page.goto(`${base}/index.html`);
+  assert.equal(await radio('Everyone').isChecked(), true);
+  await choose('Female');
+  assert.equal(await page.locator('#gender-status').innerText(),
+    'Outfit Ideas and Wardrobe now show female and unisex pieces.');
+  let party = await browse('party');
+  assert.ok(party.some(({ title }) => title === 'Burgundy Evening'));
+  assert.equal(party.some(({ title }) => title === 'Black Tie Ready'), false);
+  assert.ok(party.every(({ departments }) => !departments.includes('mens')));
+  assert.equal(await note.innerText(), 'Showing female and unisex outfits. Change');
+  await page.getByRole('button', { name: 'Save Burgundy Evening', exact: true }).click();
+  await page.goto(`${base}/wardrobe.html`);
+  assert.equal(await page.locator('#filter-summary').innerText(), 'Showing all 51 pieces.');
+
+  await choose('Male');
+  await page.reload();
+  assert.equal(await radio('Male').isChecked(), true);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+  party = await browse('party');
+  assert.ok(party.some(({ title }) => title === 'Black Tie Ready'));
+  assert.ok(party.every(({ departments }) => !departments.includes('womens')));
+  assert.equal(await note.innerText(), 'Showing male and unisex outfits. Change');
+  await page.getByRole('link', { name: 'Saved (1)', exact: true }).click();
+  await page.getByRole('heading', { name: 'Saved outfits', exact: true }).waitFor();
+  assert.deepEqual(await page.locator('.outfit-grid .outfit-card:visible h3').allTextContents(), ['Burgundy Evening']);
+  assert.equal(await note.isVisible(), false);
+  await page.goto(`${base}/wardrobe.html`);
+  assert.equal(await page.locator('#filter-summary').innerText(), 'Showing all 37 pieces.');
+  await page.locator('[data-filter="dresses"]').click();
+  assert.equal(await page.locator('.clothing-card:visible').count(), 0);
+
+  await choose('Everyone');
+  assert.equal(await page.evaluate(() => localStorage.getItem('fitcheck:gender')), null);
+  party = await browse('party');
+  assert.ok(['Black Tie Ready', 'Burgundy Evening'].every((title) => party.some((outfit) => outfit.title === title)));
+  assert.equal(await note.isVisible(), false);
+
+  const blocked = await page.context().newPage();
+  blocked.on('pageerror', (error) => errors.push(error.message));
+  await blocked.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Blocked', 'SecurityError'); } });
+  });
+  await blocked.goto(`${base}/index.html`);
+  await blocked.getByRole('radio', { name: 'Male', exact: true }).check();
+  assert.match(await blocked.locator('#gender-status').innerText(), /could not be saved/);
   assert.deepEqual(errors, []);
 });
 

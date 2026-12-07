@@ -1,7 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { wardrobeCatalog } = require('../wardrobe-catalog.js');
-const { generateOutfits, generatedOutfitId, resolveGeneratedOutfit, coordinatedColors } = require('../outfit-generator.js');
+const {
+  generateOutfits, generatedOutfitId, resolveGeneratedOutfit, coordinatedColors, mixesDepartments,
+} = require('../outfit-generator.js');
 const { matchOutfitContext, readOutfitContext } = require('../outfit-context.js');
 const { rankOutfits } = require('../outfit-ranking.js');
 const { variedOutfitOrder } = require('../outfit-variety.js');
@@ -10,11 +12,12 @@ const catalog = new Map(wardrobeCatalog.map((item) => [item.id, item]));
 const query = (value) => readOutfitContext(new URLSearchParams(value));
 const generate = (occasion, criteria = []) => generateOutfits(wardrobeCatalog, occasion, criteria, matchOutfitContext);
 
-test('wardrobe IDs are unique and all 51 pieces have recommendation attributes', () => {
-  assert.equal(wardrobeCatalog.length, 51);
-  assert.equal(catalog.size, 51);
+test('wardrobe IDs are unique and all 60 pieces have recommendation attributes', () => {
+  assert.equal(wardrobeCatalog.length, 60);
+  assert.equal(catalog.size, 60);
   for (const item of wardrobeCatalog) {
     assert.ok(item.name && item.color && item.shape);
+    assert.ok(['mens', 'womens', 'unisex'].includes(item.department), `${item.id} lacks a department`);
     for (const key of ['occasions', 'dressCodes', 'styles', 'setting', 'activity', 'weather', 'seasons', 'places']) {
       assert.ok(item[key].length, `${item.id} lacks ${key}`);
     }
@@ -23,7 +26,7 @@ test('wardrobe IDs are unique and all 51 pieces have recommendation attributes',
 
 test('generated outfits have a wearable base and footwear, without clashing palettes or double denim', () => {
   const outfits = generate('');
-  assert.ok(outfits.length > 0 && outfits.length <= 2 * (12 * 11 + 6));
+  assert.ok(outfits.length > 0 && outfits.length <= 2 * (16 * 12 + 6));
   assert.equal(new Set(outfits.map(({ id }) => id)).size, outfits.length);
   assert.ok(outfits.some(({ items }) => items.some(({ category }) => category === 'outerwear')));
   assert.ok(outfits.some(({ items }) => items.some(({ category }) => category === 'dresses')));
@@ -35,6 +38,7 @@ test('generated outfits have a wearable base and footwear, without clashing pale
     assert.equal(slots.includes('tops'), slots.includes('bottoms'));
     assert.equal(items.filter(({ color }) => color === 'denim').length <= 1, true);
     assert.equal(coordinatedColors(items), true);
+    assert.equal(mixesDepartments(items), false);
     assert.ok(context['dress-code'].length && context.weather.length && context.setting.length);
     if (items.some(({ shape }) => shape === 'gown')) assert.ok(items.some(({ shape }) => shape === 'heel'));
   }
@@ -50,8 +54,26 @@ test('strict contextual filters apply together, including walking-friendly shoes
     assert.deepEqual(matchOutfitContext(outfit.context, criteria).missed, []);
     assert.ok(outfit.items.find(({ category }) => category === 'shoes').activity.includes('walking'));
   }
-  assert.deepEqual(generate('dinner-out', query('weather=cool&dress-code=dressy&setting=outdoors')), []);
+  assert.deepEqual(generate('dinner-out', query('weather=hot&dress-code=dressy&setting=outdoors')), []);
   assert.deepEqual(generate('party', query('weather=cold')), []);
+});
+
+test('every occasion offers menswear looks that never borrow womenswear pieces', () => {
+  const menswear = ({ items }) => items.some(({ department }) => department === 'mens');
+  for (const occasion of ['work', 'dinner-out', 'date-night', 'casual-weekend', 'party']) {
+    assert.ok(generate(occasion).some(menswear), occasion);
+  }
+  const party = generate('party').filter(menswear);
+  assert.ok(party.length > 0);
+  for (const { items } of party) {
+    assert.deepEqual(items.filter(({ department }) => department === 'womens'), []);
+    assert.equal(items.some(({ shape }) => ['heel', 'jewelry', 'clutch'].includes(shape)), false);
+  }
+  assert.equal(mixesDepartments([catalog.get('white-tuxedo-shirt'), catalog.get('silver-strappy-heels')]), true);
+  assert.equal(mixesDepartments([catalog.get('white-tuxedo-shirt'), catalog.get('black-tuxedo-trousers')]), false);
+  const coolDressyOutdoors = generate('dinner-out', query('weather=cool&dress-code=dressy&setting=outdoors'));
+  assert.ok(coolDressyOutdoors.length > 0);
+  assert.ok(coolDressyOutdoors.every(({ items }) => items[0].id === 'black-merino-turtleneck'));
 });
 
 test('stable IDs resolve outside the current query and reject invalid combinations', () => {

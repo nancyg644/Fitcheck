@@ -138,12 +138,12 @@ test('integration: saved reactions rank eligible outfits and reset clears only f
 
   const everyday = loadPage(saved)[0];
   everyday.buttons[0].click();
-  assert.deepEqual(ranked(), [['smart-casual', 1], ['office-polish', 0]]);
+  assert.deepEqual(ranked(), [['smart-casual', 1], ['office-polish', 0], ['boardroom-blue', 0]]);
   everyday.buttons[1].click();
-  assert.deepEqual(ranked(), [['office-polish', 0], ['smart-casual', -1]]);
+  assert.deepEqual(ranked(), [['office-polish', 0], ['boardroom-blue', 0], ['smart-casual', -1]]);
   assert.equal(clearOutfitFeedback(storage), true);
   assert.deepEqual([...saved], [['fitcheck:unrelated', 'keep']]);
-  assert.deepEqual(ranked(), [['smart-casual', 0], ['office-polish', 0]]);
+  assert.deepEqual(ranked(), [['smart-casual', 0], ['office-polish', 0], ['boardroom-blue', 0]]);
 });
 
 test('unavailable storage returns neutral feedback and reports failed reset', () => {

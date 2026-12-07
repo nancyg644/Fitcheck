@@ -314,6 +314,16 @@
       padding: 16px;
     }
 
+    .gender-note {
+      margin: -16px 0 18px;
+      font-size: 12px;
+    }
+
+    .gender-note a {
+      color: #b66d4b;
+      font-weight: 600;
+    }
+
     .saved-outfits-empty .intro {
       margin: 0 0 12px;
       color: #806f60;
@@ -509,6 +519,7 @@
         <a class="feedback-button" href="?occasion=casual-weekend">Casual Weekend</a>
         <a class="feedback-button" href="?occasion=party">Party</a>
       </nav>
+      <p class="intro gender-note" id="gender-note" hidden></p>
       <details id="refine-outfit" hidden>
         <summary>Refine your outfit</summary>
         <form method="get" action="outfits.html">
@@ -689,6 +700,91 @@
           </div>
         </div>
 
+        <!-- Menswear outfits -->
+        <div class="outfit-card" data-occasions="work" data-styles="classic polished" data-colors="pastels neutrals dark-colors" data-priority="balanced" data-weather="cool" data-dress-code="smart-casual" data-setting="indoors outdoors" data-activity="walking seated">
+          <div class="outfit-images" data-piece-count="4">
+            <img src="images/light-blue-oxford-shirt.jpg" data-item-id="light-blue-oxford-shirt" alt="Light Blue Oxford Shirt" loading="lazy">
+            <img src="images/charcoal-pleated-trousers.jpg" data-item-id="charcoal-pleated-trousers" alt="Charcoal Pleated Trousers" loading="lazy">
+            <img src="images/navy-wool-blazer.jpg" data-item-id="navy-wool-blazer" alt="Navy Wool Blazer" loading="lazy">
+            <img src="images/black-cap-toe-oxfords.jpg" data-item-id="black-cap-toe-oxfords" alt="Black Cap-Toe Oxfords" loading="lazy">
+          </div>
+
+          <h3>Boardroom Blue</h3>
+          <p class="outfit-description">A light blue oxford shirt and charcoal trousers under a navy blazer, finished with black cap-toe oxfords for client days.</p>
+          <p class="occasion">WORK</p>
+          <div class="outfit-feedback" data-outfit-id="boardroom-blue" role="group" aria-label="Feedback for Boardroom Blue">
+            <button class="feedback-button" type="button" data-reaction="up" aria-label="Thumbs up for Boardroom Blue" aria-pressed="false"><span aria-hidden="true">👍</span> Like</button>
+            <button class="feedback-button" type="button" data-reaction="down" aria-label="Thumbs down for Boardroom Blue" aria-pressed="false"><span aria-hidden="true">👎</span> Dislike</button>
+          </div>
+        </div>
+
+        <div class="outfit-card" data-occasions="party" data-styles="classic polished bold" data-colors="neutrals dark-colors" data-priority="style-first" data-weather="cool" data-dress-code="dressy" data-setting="indoors" data-activity="walking seated">
+          <div class="outfit-images" data-piece-count="4">
+            <img src="images/white-tuxedo-shirt.jpg" data-item-id="white-tuxedo-shirt" alt="White Tuxedo Shirt" loading="lazy">
+            <img src="images/black-tuxedo-trousers.jpg" data-item-id="black-tuxedo-trousers" alt="Black Tuxedo Trousers" loading="lazy">
+            <img src="images/black-velvet-dinner-jacket.jpg" data-item-id="black-velvet-dinner-jacket" alt="Black Velvet Dinner Jacket" loading="lazy">
+            <img src="images/black-cap-toe-oxfords.jpg" data-item-id="black-cap-toe-oxfords" alt="Black Cap-Toe Oxfords" loading="lazy">
+          </div>
+
+          <h3>Black Tie Ready</h3>
+          <p class="outfit-description">A white tuxedo shirt and tuxedo trousers under a black velvet dinner jacket, with polished cap-toe oxfords.</p>
+          <p class="occasion">PARTY</p>
+          <div class="outfit-feedback" data-outfit-id="black-tie-ready" role="group" aria-label="Feedback for Black Tie Ready">
+            <button class="feedback-button" type="button" data-reaction="up" aria-label="Thumbs up for Black Tie Ready" aria-pressed="false"><span aria-hidden="true">👍</span> Like</button>
+            <button class="feedback-button" type="button" data-reaction="down" aria-label="Thumbs down for Black Tie Ready" aria-pressed="false"><span aria-hidden="true">👎</span> Dislike</button>
+          </div>
+        </div>
+
+        <div class="outfit-card" data-occasions="dinner-out date-night" data-styles="minimalist polished classic" data-colors="neutrals dark-colors earth-tones" data-priority="balanced" data-weather="cool" data-dress-code="smart-casual" data-setting="indoors outdoors" data-activity="walking seated">
+          <div class="outfit-images">
+            <img src="images/black-merino-turtleneck.jpg" data-item-id="black-merino-turtleneck" alt="Black Merino Turtleneck" loading="lazy">
+            <img src="images/camel-chinos.jpg" data-item-id="camel-chinos" alt="Camel Chinos" loading="lazy">
+            <img src="images/brown-suede-chelsea-boots.jpg" data-item-id="brown-suede-chelsea-boots" alt="Brown Suede Chelsea Boots" loading="lazy">
+          </div>
+
+          <h3>Turtleneck Date Night</h3>
+          <p class="outfit-description">A black merino turtleneck with camel chinos and brown suede Chelsea boots for a relaxed but sharp evening.</p>
+          <p class="occasion">DINNER OUT · DATE NIGHT</p>
+          <div class="outfit-feedback" data-outfit-id="turtleneck-date-night" role="group" aria-label="Feedback for Turtleneck Date Night">
+            <button class="feedback-button" type="button" data-reaction="up" aria-label="Thumbs up for Turtleneck Date Night" aria-pressed="false"><span aria-hidden="true">👍</span> Like</button>
+            <button class="feedback-button" type="button" data-reaction="down" aria-label="Thumbs down for Turtleneck Date Night" aria-pressed="false"><span aria-hidden="true">👎</span> Dislike</button>
+          </div>
+        </div>
+
+        <div class="outfit-card" data-occasions="casual-weekend" data-styles="casual trendy classic" data-colors="earth-tones pastels neutrals" data-priority="comfort-first" data-weather="hot warm" data-dress-code="casual" data-setting="indoors outdoors" data-activity="walking seated">
+          <div class="outfit-images">
+            <img src="images/sage-linen-camp-shirt.jpg" data-item-id="sage-linen-camp-shirt" alt="Sage Linen Camp Shirt" loading="lazy">
+            <img src="images/khaki-chino-shorts.jpg" data-item-id="khaki-chino-shorts" alt="Khaki Chino Shorts" loading="lazy">
+            <img src="images/white-sneakers.jpg" data-item-id="white-sneakers" alt="White Sneakers" loading="lazy">
+          </div>
+
+          <h3>Linen Weekend</h3>
+          <p class="outfit-description">A breezy sage camp shirt, khaki chino shorts, and white sneakers for warm weekend plans.</p>
+          <p class="occasion">CASUAL</p>
+          <div class="outfit-feedback" data-outfit-id="linen-weekend" role="group" aria-label="Feedback for Linen Weekend">
+            <button class="feedback-button" type="button" data-reaction="up" aria-label="Thumbs up for Linen Weekend" aria-pressed="false"><span aria-hidden="true">👍</span> Like</button>
+            <button class="feedback-button" type="button" data-reaction="down" aria-label="Thumbs down for Linen Weekend" aria-pressed="false"><span aria-hidden="true">👎</span> Dislike</button>
+          </div>
+        </div>
+
+        <div class="outfit-card" data-occasions="casual-weekend" data-styles="classic casual trendy" data-colors="neutrals dark-colors earth-tones" data-priority="comfort-first" data-weather="cool" data-dress-code="casual" data-setting="indoors outdoors" data-activity="walking seated">
+          <div class="outfit-images" data-piece-count="4">
+            <img src="images/navy-striped-t-shirt.jpg" data-item-id="navy-striped-t-shirt" alt="Navy Striped T-Shirt" loading="lazy">
+            <img src="images/olive-cargo-pants.jpg" data-item-id="olive-cargo-pants" alt="Olive Cargo Pants" loading="lazy">
+            <img src="images/denim-jacket.jpg" data-item-id="denim-jacket" alt="Denim Jacket" loading="lazy">
+            <img src="images/brown-suede-chelsea-boots.jpg" data-item-id="brown-suede-chelsea-boots" alt="Brown Suede Chelsea Boots" loading="lazy">
+          </div>
+
+          <h3>Fall Weekend Layers</h3>
+          <p class="outfit-description">A striped tee and olive cargo pants under a denim jacket, grounded by brown suede Chelsea boots.</p>
+          <p class="occasion">CASUAL</p>
+          <div class="outfit-feedback" data-outfit-id="fall-weekend-layers" role="group" aria-label="Feedback for Fall Weekend Layers">
+            <button class="feedback-button" type="button" data-reaction="up" aria-label="Thumbs up for Fall Weekend Layers" aria-pressed="false"><span aria-hidden="true">👍</span> Like</button>
+            <button class="feedback-button" type="button" data-reaction="down" aria-label="Thumbs down for Fall Weekend Layers" aria-pressed="false"><span aria-hidden="true">👎</span> Dislike</button>
+          </div>
+        </div>
+        <!-- End menswear outfits -->
+
       </div>
       <button class="feedback-button" id="show-more-outfits" type="button" hidden>Show more outfits</button>
       <div class="recommendation-settings">
@@ -729,6 +825,7 @@
   <script src="outfit-context-controls.js"></script>
   <script src="outfit-ranking.js"></script>
   <script src="style-preferences-store.js"></script>
+  <script src="gender-preference.js"></script>
   <script src="wardrobe-catalog.js"></script>
   <script src="outfit-generator.js"></script>
   <script src="outfit-variety.js"></script>

@@ -1,6 +1,8 @@
 (() => {
   const grid = document.querySelector('.wardrobe-grid');
-  for (const { id, name, category, image, seasons, places } of wardrobeCatalog) {
+  const gender = readGenderPreference();
+  for (const { id, name, category, image, seasons, places, department } of wardrobeCatalog) {
+    if (!fitsGender([{ department }], gender)) continue;
     const card = document.createElement('div');
     card.className = 'clothing-card';
     Object.assign(card.dataset, { itemId: id, category, seasons: seasons.join(' '), places: places.join(' ') });

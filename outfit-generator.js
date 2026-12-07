@@ -16,11 +16,16 @@ function intersectOutfitTags(items, key) {
 
 function coordinatedColors(items) {
   const neutrals = ['white', 'ivory', 'cream', 'black', 'charcoal', 'navy', 'denim', 'sand', 'taupe'];
-  const earth = ['olive', 'sage', 'camel', 'cognac'];
+  const earth = ['olive', 'sage', 'camel', 'cognac', 'brown'];
   const rosy = ['burgundy', 'pink', 'blush'];
   const accents = [...new Set(items.map(({ color }) => color).filter((color) => !neutrals.includes(color)))];
   return accents.length <= 1 ||
     accents.every((color) => earth.includes(color)) || accents.every((color) => rosy.includes(color));
+}
+
+function mixesDepartments(items) {
+  const departments = new Set(items.map(({ department }) => department));
+  return departments.has('mens') && departments.has('womens');
 }
 
 function outfitShapeWorks(top, bottom, shoes, layer) {
@@ -53,7 +58,7 @@ function describeGeneratedOutfit(items) {
     itemIds: items.map(({ id }) => id),
     items,
     name: `${body.map(({ name }) => name).join(' and ')} with ${shoes.name}` +
-      (layer ? ' and a denim layer' : ''),
+      (layer ? ` and ${layer.name}` : ''),
     base: body.map(({ id }) => id).join('+'),
     occasions: intersectOutfitTags(items, 'occasions').filter((occasion) =>
       occasion === 'casual-weekend' ? dressCodes.includes('casual') :
@@ -92,7 +97,7 @@ function generateOutfits(items, occasion, criteria, matchesContext, likedIds = n
     (!occasion || item.occasions.includes(occasion)));
   if (occasion && !Object.hasOwn(occasionNames, occasion)) return [];
   const bases = byCategory('tops').flatMap((top) =>
-    byCategory('bottoms').filter((bottom) => coordinatedColors([top, bottom]) &&
+    byCategory('bottoms').filter((bottom) => coordinatedColors([top, bottom]) && !mixesDepartments([top, bottom]) &&
       intersectOutfitTags([top, bottom], 'dressCodes').length).map((bottom) => [top, bottom]));
   bases.push(...byCategory('dresses').map((dress) => [dress]));
   const shoes = byCategory('shoes');
@@ -103,17 +108,17 @@ function generateOutfits(items, occasion, criteria, matchesContext, likedIds = n
     const compatible = [];
     const retained = [];
     for (const shoe of shoes) {
-      if (!coordinatedColors([...body, shoe]) ||
+      if (!coordinatedColors([...body, shoe]) || mixesDepartments([...body, shoe]) ||
           !intersectOutfitTags([...body, shoe], 'dressCodes').length) continue;
       if (['gown', 'cocktail'].includes(body[0].shape) && shoe.shape !== 'heel') continue;
       for (const layer of [null, ...layers]) {
         const core = layer ? [...body, shoe, layer] : [...body, shoe];
-        if (!outfitShapeWorks(body[0], body[1], shoe, layer) || !coordinatedColors(core) ||
+        if (!outfitShapeWorks(body[0], body[1], shoe, layer) || !coordinatedColors(core) || mixesDepartments(core) ||
             !intersectOutfitTags(core, 'dressCodes').length) continue;
         const outfit = describeGeneratedOutfit(core);
         if (!fits(outfit)) continue;
         const canAddAccessory = (item) => {
-          if (['belt', 'scarf', 'silk'].includes(item.shape)) return false;
+          if (['belt', 'scarf', 'silk'].includes(item.shape) || mixesDepartments([...core, item])) return false;
           if (outfit.context['dress-code'].includes('dressy') &&
               !['jewelry', 'clutch'].includes(item.shape)) return false;
           return coordinatedColors([...core, item]) && Object.entries(outfit.context).every(([field, values]) => {
@@ -158,5 +163,7 @@ function generateOutfits(items, occasion, criteria, matchesContext, likedIds = n
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { generateOutfits, generatedOutfitId, resolveGeneratedOutfit, coordinatedColors, outfitShapeWorks };
+  module.exports = {
+    generateOutfits, generatedOutfitId, resolveGeneratedOutfit, coordinatedColors, outfitShapeWorks, mixesDepartments,
+  };
 }
