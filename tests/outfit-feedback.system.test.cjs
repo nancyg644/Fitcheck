@@ -52,9 +52,9 @@ async function openLegacyFitCheck(t, options) {
     const response = await route.fetch();
     await route.fulfill({ response, body: (await response.text()) + '\ngenerateOutfits = () => [];' });
   });
-  await fitCheck.page.route((url) => url.pathname === '/outfits.html', async (route) => {
+  await fitCheck.page.route('**/outfit-data.js', async (route) => {
     const response = await route.fetch();
-    const body = (await response.text()).replace(/<!-- Menswear outfits -->[\s\S]*<!-- End menswear outfits -->/, '');
+    const body = (await response.text()) + '\npredefinedOutfits.splice(7);';
     await route.fulfill({ response, body });
   });
   return fitCheck;
@@ -182,10 +182,13 @@ test('system: unknown and empty occasions offer a path back to outfits', async (
   assert.equal(await page.getByText('No outfits match this occasion.', { exact: false }).isVisible(), true);
 
   // Keep Party selectable but simulate a catalog with no Party recommendations.
-  await page.route('**/outfits.html?occasion=party', async (route) => {
+  await page.route('**/outfit-data.js', async (route) => {
     const response = await route.fetch();
-    const body = (await response.text()).replace(/data-occasions="([^"]*)"/g, (_, tags) =>
-      `data-occasions="${tags.split(' ').filter((tag) => tag !== 'party').join(' ')}"`);
+    const body = (await response.text()) + `
+      predefinedOutfits.splice(7);
+      for (const outfit of predefinedOutfits) {
+        outfit.occasions = outfit.occasions.filter((tag) => tag !== 'party');
+      }`;
     await route.fulfill({ response, body });
   });
   await page.getByRole('link', { name: 'Party', exact: true }).click();
@@ -729,9 +732,7 @@ test('system: generated outfits respect strict filters and Show more reveals six
     const criteria = readOutfitContext(new URLSearchParams(location.search));
     return ids.every((id) => {
       const outfit = outfitBrowse.resolve(id);
-      // Curated cards keep their occasions on the card; generated outfits carry them directly.
-      const occasions = outfit.occasions ?? outfit.card.dataset.occasions.split(' ');
-      return occasions.includes('casual-weekend') &&
+      return outfit.occasions.includes('casual-weekend') &&
         matchOutfitContext(outfit.context, criteria).missed.length === 0;
     });
   }, expanded));

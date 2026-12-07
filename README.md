@@ -11,6 +11,20 @@ keeps the same view. Like and Dislike selections follow an outfit across views.
 
 ## How generated outfits work
 
+Curated outfits live in `outfit-data.js`, including their stable IDs, descriptions,
+wardrobe item IDs, occasions, style preferences, and context tags. The pure
+`getPredefinedOutfits` model in `outfit-model.js` resolves those item IDs against
+the wardrobe catalog. `outfits.html` supplies the page structure and an empty
+grid; outfit records are never read back from HTML cards.
+
+`outfit-explanations.js` produces personalization, context, and occasion rationale
+text from model records, ranking results, and supplied labels. These functions
+use neither the DOM nor storage and can be tested directly in Node.
+`outfit-cards.js` renders the supplied records and explanation text, while
+`outfit-recommendations.js` coordinates filtering, storage reads, and view updates.
+The model and explanation tests run in `tests/outfit-model.unit.test.cjs` and
+`tests/outfit-explanations.unit.test.cjs`.
+
 `wardrobe-catalog.js` is the shared source for Wardrobe and generated outfits.
 It keeps the original category, season, and trip tags and adds item-level
 recommendation attributes. The generator builds a top-and-bottom pair or starts
@@ -298,7 +312,7 @@ my preferences.
 | Test | What it checks | What could still be broken while it passes |
 | --- | --- | --- |
 | Unit: `tests/outfit-feedback.unit.test.cjs` | Calls the production selection function directly: Like selects `up`, Dislike replaces it with `down`, and clicking Like twice clears it. A single selection value makes the two choices mutually exclusive. | Missing buttons, incorrect click handlers, CSS, storage writes, or restore-on-refresh can all be broken. |
-| Integration: the named `integration:` test in `tests/outfit-feedback.test.cjs` | Reuses the existing HTML-based button stand-ins and Map-backed localStorage stand-in. Runs the production script, clicks Like then Dislike, checks both pressed states and storage writes, then initializes a fresh page with saved storage. Covers all three scenarios at the component boundary. | Real DOM selectors/events, browser storage restrictions, script loading, and visual selected styles can be broken; the stand-ins do not reproduce those browser behaviors. |
+| Integration: the named `integration:` test in `tests/outfit-feedback.test.cjs` | Runs the production card renderer and feedback binding with model records, DOM stand-ins, and a Map-backed localStorage stand-in. Clicks Like then Dislike, checks both pressed states and storage writes, then initializes a fresh page with saved storage. Covers all three scenarios at the component boundary. | Real DOM selectors/events, browser storage restrictions, script loading, and visual selected styles can be broken; the stand-ins do not reproduce those browser behaviors. |
 | System: `tests/outfit-feedback.system.test.cjs` | Playwright opens actual `outfits.html` in Chrome, clicks actual buttons, checks both pressed states and distinct CSS backgrounds after each choice, then performs a real reload and checks Dislike is still selected. Covers all three scenarios end to end. | Other outfits, other browsers/devices, blocked storage, keyboard/screen-reader usability, and full visual layout can still have defects. It does not check persistence across browser restarts or devices. |
 
 The unit test best locates a defect in the selection rule because it isolates that

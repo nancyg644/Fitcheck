@@ -4,35 +4,23 @@ const outfitBrowse = (() => {
   const more = document.getElementById('show-more-outfits');
   const catalog = new Map(wardrobeCatalog.map((item) => [item.id, item]));
   const displayed = new Set();
-  const outfits = [...grid.querySelectorAll('.outfit-card')].map((card) => ({
-    card,
-    id: card.querySelector('.outfit-feedback').dataset.outfitId,
-    name: card.querySelector('h3').textContent,
-    occasions: card.dataset.occasions.split(' '),
-    itemIds: [...card.querySelectorAll('[data-item-id]')].map((item) => item.dataset.itemId),
-    styles: (card.dataset.styles ?? '').split(' '),
-    colors: (card.dataset.colors ?? '').split(' '),
-    priority: card.dataset.priority,
-    context: Object.fromEntries(Object.keys(outfitContextFields).map((field) =>
-      [field, (card.getAttribute(`data-${field}`) ?? '').split(' ')])),
+  const outfits = getPredefinedOutfits(predefinedOutfits, wardrobeCatalog).map((outfit) => ({
+    ...outfit, card: createOutfitCard(outfit),
   }));
-  for (const outfit of outfits) {
-    outfit.items = outfit.itemIds.map((id) => catalog.get(id));
-    outfit.base = outfit.items.filter(({ category }) => ['tops', 'bottoms', 'dresses'].includes(category))
-      .map(({ id }) => id).join('+');
-    outfit.quality = 3;
-  }
+  for (const { card } of outfits) grid.append(card);
   const registry = new Map(outfits.map((outfit) => [outfit.id, outfit]));
   const predefinedSignatures = new Set(outfits.map(({ itemIds }) => outfitSignature(itemIds)));
   const criteria = readOutfitContext(new URLSearchParams(window.location.search));
   const occasion = new URLSearchParams(window.location.search).get('occasion');
+  const explanationContext = { occasion, criteria, contextFields: outfitContextFields, occasionNames };
   const initialFeedback = readFeedback();
   const likedIds = new Set(initialFeedback.filter(({ reaction }) => reaction === 'up').map(({ id }) => id));
   // The gender chosen on Home leaves out outfits with pieces from the other department.
   const gender = readGenderPreference();
   const generated = generateOutfits(wardrobeCatalog, occasion, criteria, matchOutfitContext, likedIds)
     .filter(({ itemIds, items }) => !predefinedSignatures.has(outfitSignature(itemIds)) && fitsGender(items, gender));
-  const candidates = outfits.filter(({ card, items }) => !card.hidden && fitsGender(items, gender));
+  const candidates = outfits.filter(({ occasions, items }) =>
+    (!occasion || occasions.includes(occasion)) && fitsGender(items, gender));
   const genderNote = document.getElementById('gender-note');
   if (gender) {
     const change = document.createElement('a');
@@ -72,7 +60,6 @@ const outfitBrowse = (() => {
     return [...feedback.values()];
   }
 
-  const list = new Intl.ListFormat('en');
   const preferences = readStylePreferences();
   const results = variedOutfitOrder(rankOutfits(eligible, initialFeedback, preferences));
   const invalidOccasion = Boolean(occasion && !Object.hasOwn(occasionNames, occasion));
@@ -83,71 +70,8 @@ const outfitBrowse = (() => {
   globalThis.fitcheckAnalytics?.configure({ occasion: invalidOccasion ? null : occasion, invalidOccasion, filters: criteria,
     eligibleCount: results.length, durationMs: Math.round(performance.now() - generationStarted) });
 
-  function contextPhrase({ field, value }) {
-    const option = outfitContextFields[field].options[value].toLowerCase();
-    switch (field) {
-      case 'weather': return `${option} weather`;
-      case 'dress-code': return `a ${option} dress code`;
-      case 'setting':
-        if (value === 'both') return 'indoor and outdoor settings';
-        return value === 'indoors' ? 'an indoor setting' : 'an outdoor setting';
-      default: return value === 'seated' ? 'mostly seated plans' : 'plans with lots of walking';
-    }
-  }
-
-  function renderPersonalization({ outfit: { card }, score, liked, matches }) {
-    card.querySelector('.recommendation-label')?.remove();
-    card.querySelector('.recommendation-explanation')?.remove();
-    if (score > 0) {
-      const label = document.createElement('p');
-      label.className = 'recommendation-label';
-      label.textContent = 'Recommended for you';
-      const explanation = document.createElement('p');
-      explanation.className = 'recommendation-explanation';
-      const reasons = [];
-      if (matches.styles.length) {
-        const styles = matches.styles.map((style) => stylePreferenceOptions.styles[style].toLowerCase());
-        reasons.push(`${list.format(styles)} styles`);
-      }
-      for (const color of matches.colors) {
-        reasons.push(color === 'neutrals' ? 'neutral colors' : stylePreferenceOptions.colors[color].toLowerCase());
-      }
-      if (matches.priority) reasons.push(`${matches.priority} outfits`);
-      explanation.textContent = reasons.length
-        ? `Matches your preferences for ${list.format(reasons)}.`
-        : liked ? 'You liked this outfit.' : 'Shares pieces with outfits you liked.';
-      card.querySelector('h3').before(label, explanation);
-    }
-  }
-
   function addOutfitRationale(outfit) {
-    const { card, items, occasions, context } = outfit;
-    if (card.querySelector('.outfit-rationale')) return;
-    const forOccasion = occasions.includes(occasion) ? occasion : occasions[0];
-    const preferredCode = criteria.find(({ field }) => field === 'dress-code')?.value;
-    const codes = context['dress-code'];
-    const usualCode = { work: 'smart-casual', 'casual-weekend': 'casual', party: 'dressy' }[forOccasion];
-    const dressCode = [preferredCode, usualCode, ...codes].find((code) => codes.includes(code));
-    const codeLabel = outfitContextFields['dress-code'].options[dressCode]?.toLowerCase();
-    const clothing = items.find(({ category }) => category === 'dresses') ??
-      items.find(({ category }) => category === 'outerwear') ??
-      items.find(({ category }) => category === 'tops');
-    const shoes = items.find(({ category }) => category === 'shoes');
-    const pieces = list.format([clothing, shoes].filter(Boolean).map(({ name }) => name));
-    const reasons = {
-      work: 'keep the outfit polished for a day at work',
-      'dinner-out': 'give the outfit a put-together finish for a meal out',
-      'date-night': 'give the outfit a coordinated finish for an evening together',
-      'casual-weekend': 'make an easy combination for relaxed plans',
-      party: 'give the outfit a coordinated finish for a celebration',
-    };
-    const rationale = document.createElement('p');
-    rationale.className = 'outfit-rationale';
-    const purpose = reasons[forOccasion] ?? 'make a coordinated combination';
-    const dressNote = codeLabel && preferredCode !== dressCode ? ` with a ${codeLabel} dress code` : '';
-    const label = forOccasion ? `Why this works for ${occasionNames[forOccasion]}` : 'Why this works';
-    rationale.textContent = `${label}: ${pieces} ${purpose}${dressNote}.`;
-    card.querySelector('.outfit-description').after(rationale);
+    renderOutfitRationale(outfit.card, explainOutfitRationale(outfit, explanationContext));
   }
 
   function mount(id) {
@@ -157,7 +81,7 @@ const outfitBrowse = (() => {
       addOutfitRationale(outfit);
       return outfit.card;
     }
-    outfit.card = createGeneratedOutfitCard(outfit);
+    outfit.card = createOutfitCard(outfit);
     addOutfitRationale(outfit);
     outfit.card.hidden = true;
     registry.set(id, outfit);
@@ -175,14 +99,7 @@ const outfitBrowse = (() => {
       const card = mount(outfit.id);
       if (typeof appendRecommendationChoice !== 'undefined') appendRecommendationChoice(card, outfit);
       card.hidden = false;
-      if (criteria.length) {
-        const explanation = document.createElement('p');
-        explanation.className = 'context-explanation';
-        const matches = criteria.length ? `Matches ${list.format(criteria.map(contextPhrase))}.` : '';
-        const occasionNote = outfit.generated && occasion ? `Suitable for ${occasionNames[occasion]}.` : '';
-        explanation.textContent = [occasionNote, matches].filter(Boolean).join(' ');
-        if (explanation.textContent) card.querySelector('h3').after(explanation);
-      }
+      renderOutfitContext(card, explainOutfitContext(outfit, explanationContext));
       grid.append(card);
     }
     refreshPersonalization();
@@ -211,7 +128,8 @@ const outfitBrowse = (() => {
   function refreshPersonalization() {
     // Recheck explanations for the current cards without changing order or context visibility.
     rankOutfits(eligible.filter(({ id }) => displayed.has(id)), readFeedback(), preferences)
-      .forEach(renderPersonalization);
+      .forEach((result) => renderOutfitPersonalization(result.outfit.card,
+        explainPersonalization(result, stylePreferenceOptions)));
   }
 
   grid.addEventListener('click', (event) => {

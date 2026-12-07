@@ -1,14 +1,12 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
+const outfits = require('./helpers/predefined-outfits.cjs');
 const { readOutfitFeedback, clearOutfitFeedback } = require('../outfit-feedback.js');
 const { readSavedOutfits, writeSavedOutfit } = require('../saved-outfits-store.js');
 const { readWearHistory, newWearEntry, writeWearEntry } = require('../wear-history-store.js');
 
 test('integration: wear history reloads using catalog IDs and is independent of bookmarks and feedback', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'outfits.html'), 'utf8');
-  const catalog = new Set([...html.matchAll(/data-outfit-id="([^"]+)"/g)].map(([, id]) => id));
+  const catalog = new Set(outfits.map(({ id }) => id));
   const id = 'everyday-casual';
   assert.equal(catalog.has(id), true);
   const firstWear = { outfitId: id, date: '2024-11-20' };

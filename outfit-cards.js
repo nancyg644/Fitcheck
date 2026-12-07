@@ -13,7 +13,7 @@ function outfitPhotos(items) {
   return photos;
 }
 
-function createGeneratedOutfitCard(outfit) {
+function createOutfitCard(outfit) {
   const card = document.createElement('div');
   card.className = 'outfit-card';
   const heading = document.createElement('h3');
@@ -23,7 +23,8 @@ function createGeneratedOutfitCard(outfit) {
   description.textContent = outfit.description;
   const occasion = document.createElement('p');
   occasion.className = 'occasion';
-  occasion.textContent = outfit.occasions.map((id) => occasionNames[id]).join(' · ').toUpperCase();
+  occasion.textContent = outfit.occasionLabel ??
+    outfit.occasions.map((id) => occasionNames[id]).join(' · ').toUpperCase();
   const feedback = document.createElement('div');
   feedback.className = 'outfit-feedback';
   feedback.dataset.outfitId = outfit.id;
@@ -36,9 +37,40 @@ function createGeneratedOutfitCard(outfit) {
     button.dataset.reaction = reaction;
     button.textContent = label;
     button.setAttribute('aria-label', `${action} for ${outfit.name}`);
+    button.setAttribute('aria-pressed', 'false');
     feedback.append(button);
   }
   bindOutfitFeedback(feedback);
   card.append(outfitPhotos(outfit.items), heading, description, occasion, feedback);
   return card;
+}
+
+function renderOutfitPersonalization(card, text) {
+  card.querySelector('.recommendation-label')?.remove();
+  card.querySelector('.recommendation-explanation')?.remove();
+  if (!text) return;
+  const label = document.createElement('p');
+  label.className = 'recommendation-label';
+  label.textContent = 'Recommended for you';
+  const explanation = document.createElement('p');
+  explanation.className = 'recommendation-explanation';
+  explanation.textContent = text;
+  card.querySelector('h3').before(label, explanation);
+}
+
+function renderOutfitRationale(card, text) {
+  if (card.querySelector('.outfit-rationale')) return;
+  const rationale = document.createElement('p');
+  rationale.className = 'outfit-rationale';
+  rationale.textContent = text;
+  card.querySelector('.outfit-description').after(rationale);
+}
+
+function renderOutfitContext(card, text) {
+  card.querySelector('.context-explanation')?.remove();
+  if (!text) return;
+  const explanation = document.createElement('p');
+  explanation.className = 'context-explanation';
+  explanation.textContent = text;
+  card.querySelector('h3').after(explanation);
 }
